@@ -613,7 +613,7 @@
           @php
               $stages = [
                   ['Booking', 'booking', 'pengajuan-hold.index', 'c-red'],
-                  ['SPR', 'spr', 'sppr.index', 'c-cyan'],
+                  ['SPR', 'spr', 'spr.index', 'c-cyan'],
                   ['Pemberkasan', 'pemberkasan', 'pengajuan-berkas.index', 'c-green'],
                   ['Proses Bank', 'wawancara', 'wawancara.index', 'c-orange'],
                   ['SP3K', 'acc_bank', 'acc-bank.index', 'c-pink'],

@@ -38,7 +38,7 @@ return [
         'customer.index' => ['Data Pelanggan', 10],
         'arsip-customer.index' => ['Arsip Pelanggan', 20],
         'pengajuan-hold.index' => ['Booking', 10],
-        'sppr.index' => ['SPR', 20],
+        'spr.index' => ['SPR', 20],
         'pengajuan-berkas.index' => ['Pemberkasan', 30],
         'wawancara.index' => ['Proses Bank', 40],
         'acc-bank.index' => ['SP3K', 50],

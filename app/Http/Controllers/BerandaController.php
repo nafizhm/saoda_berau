@@ -12,7 +12,7 @@ use App\Models\Customer;
 use App\Models\MarketingOffline;
 use App\Models\PengajuanHold;
 use App\Models\PPJB;
-use App\Models\SPPR;
+use App\Models\SPR;
 use App\Models\Wawancara;
 use App\Models\WawancaraSp3k;
 use Carbon\Carbon;
@@ -37,7 +37,7 @@ class BerandaController extends Controller
                 ->count(),
             'akad' => Akad::when($period->start, fn ($query) => $query->whereHas('detail.customer', fn ($customer) => $period->apply($customer)))->count(),
         ];
-        $pipelineCounts['spr'] = SPPR::whereHas('customer', fn ($query) => $period->apply($query)->where('stt_arsip', 0))->count();
+        $pipelineCounts['spr'] = SPR::whereHas('customer', fn ($query) => $period->apply($query)->where('stt_arsip', 0))->count();
         $pipelineCounts['pemberkasan'] = \App\Models\PersyaratanLegal::whereHas('customer', fn ($query) => $period->apply($query)->where('stt_arsip', 0))->count();
         $pipelineCounts['bast'] = BAST::whereHas('customer', fn ($query) => $period->apply($query)->where('stt_arsip', 0))->count();
 
@@ -82,7 +82,7 @@ class BerandaController extends Controller
                     'kode' => $lokasi->nama_singkat,
                     'total_unit' => KavlingPeta::where('id_lokasi', $lokasiId)->count(),
                     'booking' => $period->apply(PengajuanHold::query(), 'tgl_booking')->where('id_lokasi', $lokasiId)->where('stt_reg', '!=', 2)->count(),
-                    'sppr' => SPPR::whereHas('customer', fn ($query) => $period->apply($query)->where('id_lokasi', $lokasiId)->where('stt_arsip', 0))->count(),
+                    'spr' => SPR::whereHas('customer', fn ($query) => $period->apply($query)->where('id_lokasi', $lokasiId)->where('stt_arsip', 0))->count(),
                     'wawancara' => Wawancara::where('status', 1)
                         ->whereHas('customer', fn ($query) => $period->apply($query)->where('id_lokasi', $lokasiId)->where('stt_arsip', 0))
                         ->count(),
@@ -97,7 +97,7 @@ class BerandaController extends Controller
 
         $projectTotals = [
             'booking' => $projectStats->sum('booking'),
-            'sppr' => $projectStats->sum('sppr'),
+            'spr' => $projectStats->sum('spr'),
             'wawancara' => $projectStats->sum('wawancara'),
             'acc_bank' => $projectStats->sum('acc_bank'),
             'ppjb' => $projectStats->sum('ppjb'),

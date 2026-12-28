@@ -22,7 +22,7 @@ class BerkasBooking extends Model
         'foto_bpjs' => 'Foto BPJS',
         'foto_ktp_p' => 'Foto KTP Pasangan',
         'file_bukti' => 'Bukti Transfer Booking',
-        'file_sppr' => 'File SPPR',
+        'file_spr' => 'File SPR',
     ];
 
     public function inputName(): string

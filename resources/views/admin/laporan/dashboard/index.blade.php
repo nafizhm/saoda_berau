@@ -661,7 +661,7 @@
                 <tr>
                   <th>Project / Perumahan</th>
                   <th>Booking</th>
-                  <th>SPPR</th>
+                  <th>SPR</th>
                   <th>Wawancara</th>
                   <th>ACC Bank</th>
                   <th>PPJB</th>
@@ -682,7 +682,7 @@
                       </div>
                     </td>
                     <td><span class="metric-number" style="color:#e11d48">{{ $project['booking'] }}</span></td>
-                    <td><span class="metric-number" style="color:#0891b2">{{ $project['sppr'] }}</span></td>
+                    <td><span class="metric-number" style="color:#0891b2">{{ $project['spr'] }}</span></td>
                     <td><span class="metric-number" style="color:#15803d">{{ $project['wawancara'] }}</span></td>
                     <td><span class="metric-number" style="color:#c56a00">{{ $project['acc_bank'] }}</span></td>
                     <td><span class="metric-number" style="color:#db2777">{{ $project['ppjb'] }}</span></td>
@@ -698,7 +698,7 @@
                 <tr class="table-total">
                   <td>Total</td>
                   <td>{{ $projectTotals['booking'] ?? 0 }}</td>
-                  <td>{{ $projectTotals['sppr'] ?? 0 }}</td>
+                  <td>{{ $projectTotals['spr'] ?? 0 }}</td>
                   <td>{{ $projectTotals['wawancara'] ?? 0 }}</td>
                   <td>{{ $projectTotals['acc_bank'] ?? 0 }}</td>
                   <td>{{ $projectTotals['ppjb'] ?? 0 }}</td>

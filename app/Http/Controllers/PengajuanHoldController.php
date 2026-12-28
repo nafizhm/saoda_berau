@@ -44,7 +44,7 @@ class PengajuanHoldController extends Controller
 
         if ($request->ajax()) {
             $data = PengajuanHold::with(['marketing', 'lokasi', 'kavling'])->where('is_archived', false)->get();
-            $sprMenu = \App\Models\Menu::where('route_name', 'sppr.index')->value('id');
+            $sprMenu = \App\Models\Menu::where('route_name', 'spr.index')->value('id');
             $canCreateSpr = $sprMenu && \App\Models\HakAkses::where('id_user', auth()->id())->where('id_menu', $sprMenu)->where('tambah', 1)->exists();
 
             return DataTables::of($data)
@@ -91,7 +91,7 @@ class PengajuanHoldController extends Controller
 
                     $btn = '<div class="text-start">';
                     if ($canCreateSpr && (int) $row->stt_reg === 2) {
-                        $btn .= '<a class="btn btn-success btn-xs mr-1" href="' . e(route('sppr.create', ['booking_id' => $row->id])) . '"><i class="fas fa-file-signature mr-1"></i>Buat SPR</a>';
+                        $btn .= '<a class="btn btn-success btn-xs mr-1" href="' . e(route('spr.create', ['booking_id' => $row->id])) . '"><i class="fas fa-file-signature mr-1"></i>Buat SPR</a>';
                     }
 
                     if ($permissions['edit'] && $row->stt_reg != 2) {
@@ -769,7 +769,7 @@ class PengajuanHoldController extends Controller
                 'foto_bpjs'         => $fileNames['foto_bpjs'] ?? null,
                 'foto_ktp_p'        => $fileNames['foto_ktp_p'] ?? null,
                 'file_bukti'        => $fileNames['file_bukti'] ?? null,
-                'file_sppr'         => $fileNames['file_sppr'] ?? null,
+                'file_spr'         => $fileNames['file_spr'] ?? null,
                 'foto_pemohon'      => $fileNames['foto_pemohon'] ?? null,
                 'berkas_booking' => $fileNames['berkas_booking'],
                 'stt_reg'           => 1,
@@ -1280,7 +1280,7 @@ class PengajuanHoldController extends Controller
             $files = array_column(app(BookingAttachments::class)->files($data), 'file');
 
             PengajuanHoldTempo::where('id_pengajuan_hold', $id)->delete();
-            \App\Models\SPPR::where('id_booking', $id)->update(['id_booking' => null]);
+            \App\Models\SPR::where('id_booking', $id)->update(['id_booking' => null]);
             $this->logDelete('Pengajuan Hold', $id);
             $data->delete();
 
