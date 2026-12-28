@@ -18,6 +18,7 @@ use App\Models\Piutang;
 use App\Models\PengaturanMedia;
 use App\Models\ProgresListPenjualan;
 use App\Models\UploudFile;
+use App\Support\KprSimulation;
 use App\Traits\LogAktivitasTrait;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -128,6 +129,50 @@ class PengajuanHoldController extends Controller
         $lokasi    = LokasiKavling::all();
 
         return view('admin.pengajuan_hold.index', compact('permissions', 'marketing', 'lokasi', 'progres', 'bank'));
+    }
+
+    /**
+     * Validasi simulasi KPR subsidi Tipe 36 berdasarkan tabel tetap.
+     * Hanya berlaku saat jenis_pembelian=KPR, jenis_perumahan=Subsidi, dan
+     * kavling bertipe 36. Cicilan wajib sama dengan tabel simulasi.
+     */
+    private function validateKprSimulation(Request $request, ?KavlingPeta $kavling = null): void
+    {
+        if ($request->jenis_pembelian !== 'KPR') {
+            return;
+        }
+
+        $kavling ??= ($request->filled('id_kavling') ? KavlingPeta::find($request->id_kavling) : null);
+
+        if (! KprSimulation::isSubsidiTipe36($request->jenis_perumahan, $kavling?->tipe_bangunan)) {
+            return;
+        }
+
+        $lama = $request->lama_cicilan_kpr !== null && $request->lama_cicilan_kpr !== ''
+            ? (int) $request->lama_cicilan_kpr
+            : null;
+        $cicilan = $request->cicilan_kpr !== null && $request->cicilan_kpr !== ''
+            ? (int) str_replace('.', '', (string) $request->cicilan_kpr)
+            : null;
+
+        if ($lama === null || ! isset(KprSimulation::TABLE[$lama])) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'lama_cicilan_kpr' => ['Pilih tenor KPR 10, 15, atau 20 tahun.'],
+            ]);
+        }
+
+        if ($cicilan !== KprSimulation::TABLE[$lama]) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'cicilan_kpr' => ['Cicilan tidak sesuai simulasi KPR untuk tenor terpilih (Rp'.number_format(KprSimulation::TABLE[$lama], 0, ',', '.').'/bulan).'],
+            ]);
+        }
+
+        // Normalisasi nilai yang akan disimpan.
+        $request->merge([
+            'dp_kpr' => $request->dp_kpr ? (int) str_replace('.', '', (string) $request->dp_kpr) : KprSimulation::UANG_MUKA,
+            'lama_cicilan_kpr' => $lama,
+            'cicilan_kpr' => $cicilan,
+        ]);
     }
 
     public function viewArsip(Request $request)
@@ -250,6 +295,9 @@ class PengajuanHoldController extends Controller
         $request->merge([
             'booking_fee' => $request->booking_fee ? str_replace('.', '', $request->booking_fee) : 0,
             'total_harga' => $request->total_harga ? str_replace('.', '', $request->total_harga) : 0,
+            'dp_kpr' => $request->dp_kpr ? (int) str_replace('.', '', (string) $request->dp_kpr) : null,
+            'cicilan_kpr' => $request->cicilan_kpr ? (int) str_replace('.', '', (string) $request->cicilan_kpr) : null,
+            'lama_cicilan_kpr' => $request->lama_cicilan_kpr ? (int) $request->lama_cicilan_kpr : null,
         ]);
 
         $request->validate([
@@ -285,6 +333,10 @@ class PengajuanHoldController extends Controller
             'booking_fee'      => 'required|gt:0',
             'jenis_perumahan'  => 'required',
             'jenis_pembelian'  => 'required',
+            'dp_kpr' => 'nullable|integer|min:0',
+            'lama_cicilan_kpr' => 'nullable|integer|in:120,180,240',
+            'cicilan_kpr' => 'nullable|integer|min:0',
+            'tgl_tempo_cicilan_1' => 'nullable|date',
         ], [
             'nama_lengkap.required'     => 'Nama lengkap wajib diisi.',
             'nik.required'              => 'NIK wajib diisi.',
@@ -304,7 +356,10 @@ class PengajuanHoldController extends Controller
             'booking_fee.gt'            => 'Booking fee harus lebih dari 0.',
             'jenis_perumahan.required'  => 'Jenis Perumahan wajib dipilih.',
             'jenis_pembelian.required'  => 'Jenis Pembelian wajib dipilih.',
+            'lama_cicilan_kpr.in' => 'Tenor KPR harus 10, 15, atau 20 tahun.',
         ]);
+
+        $this->validateKprSimulation($request, KavlingPeta::find($request->id_kavling));
 
         DB::beginTransaction();
         try {
@@ -350,6 +405,10 @@ class PengajuanHoldController extends Controller
                 'id_marketing'      => $request->id_marketing,
                 'jenis_perumahan'   => $request->jenis_perumahan,
                 'jenis_pembelian'   => $request->jenis_pembelian,
+                'dp_kpr' => $request->dp_kpr,
+                'lama_cicilan_kpr' => $request->lama_cicilan_kpr,
+                'cicilan_kpr' => $request->cicilan_kpr,
+                'tgl_tempo_cicilan_1' => $request->tgl_tempo_cicilan_1,
             ];
 
             if ($user->role == 2) {
@@ -519,6 +578,9 @@ class PengajuanHoldController extends Controller
         $request->merge([
             'booking_fee' => $request->booking_fee ? str_replace('.', '', $request->booking_fee) : 0,
             'total_harga' => $request->total_harga ? str_replace('.', '', $request->total_harga) : 0,
+            'dp_kpr' => $request->dp_kpr ? (int) str_replace('.', '', (string) $request->dp_kpr) : null,
+            'cicilan_kpr' => $request->cicilan_kpr ? (int) str_replace('.', '', (string) $request->cicilan_kpr) : null,
+            'lama_cicilan_kpr' => $request->lama_cicilan_kpr ? (int) $request->lama_cicilan_kpr : null,
         ]);
 
         $attachments = app(BookingAttachments::class);
@@ -558,6 +620,10 @@ class PengajuanHoldController extends Controller
             'booking_fee'      => 'required|gt:0',
             'jenis_perumahan'  => 'required',
             'jenis_pembelian'  => 'required',
+            'dp_kpr' => 'nullable|integer|min:0',
+            'lama_cicilan_kpr' => 'nullable|integer|in:120,180,240',
+            'cicilan_kpr' => 'nullable|integer|min:0',
+            'tgl_tempo_cicilan_1' => 'nullable|date',
 
 
 
@@ -608,6 +674,8 @@ class PengajuanHoldController extends Controller
 
 
         ]);
+
+        $this->validateKprSimulation($request);
 
         $kavling = KavlingPeta::find($request->id_kavling);
         if ((int) $kavling->id_lokasi !== (int) $request->id_lokasi) {
@@ -691,6 +759,10 @@ class PengajuanHoldController extends Controller
                 'id_marketing'      => $request->id_marketing ?? 0,
                 'jenis_perumahan'   => $request->jenis_perumahan ?? '',
                 'jenis_pembelian'   => $request->jenis_pembelian ?? '',
+                'dp_kpr' => $request->dp_kpr,
+                'lama_cicilan_kpr' => $request->lama_cicilan_kpr,
+                'cicilan_kpr' => $request->cicilan_kpr,
+                'tgl_tempo_cicilan_1' => $request->tgl_tempo_cicilan_1,
                 'foto_ktp'          => $fileNames['foto_ktp'] ?? null,
                 'foto_npwp'         => $fileNames['foto_npwp'] ?? null,
                 'foto_kk'           => $fileNames['foto_kk'] ?? null,
@@ -807,6 +879,9 @@ class PengajuanHoldController extends Controller
             }
         }
 
+        $isKprSubsidiTipe36 = $data->jenis_pembelian === 'KPR'
+            && KprSimulation::isSubsidiTipe36($data->jenis_perumahan, $data->kavling?->tipe_bangunan);
+
         $cust = [
             'kode_customer'     => $newKode,
             'tanggal_verif'     => Carbon::now('Asia/Jakarta'),
@@ -816,6 +891,8 @@ class PengajuanHoldController extends Controller
             'biaya_surat'       => collect($data->rincian_biaya ?? [])->firstWhere('nama', 'Biaya Surat')['nilai'] ?? 0,
             'peningkatan_mutu'  => collect($data->rincian_biaya ?? [])->firstWhere('nama', 'Peningkatan Mutu')['nilai'] ?? 0,
             'total_harga'       => $data->total_harga,
+            'estimasi_plafon'   => $isKprSubsidiTipe36 ? KprSimulation::PLAFOND : 0,
+            'sbum'              => $isKprSubsidiTipe36 ? KprSimulation::SUBSIDI_UANG_MUKA : 0,
             'nama_lengkap'      => $data->nama_lengkap,
             'nik'               => $data->nik,
             'jenis_kelamin'     => $data->jenis_kelamin,
@@ -919,6 +996,9 @@ class PengajuanHoldController extends Controller
         $request->merge([
             'termin_x_cash_b' => $request->termin_x_cash_b ? str_replace('.', '', $request->termin_x_cash_b) : 0,
             'booking_fee' => str_replace('.', '', (string) $request->booking_fee),
+            'dp_kpr' => $request->dp_kpr ? (int) str_replace('.', '', (string) $request->dp_kpr) : null,
+            'cicilan_kpr' => $request->cicilan_kpr ? (int) str_replace('.', '', (string) $request->cicilan_kpr) : null,
+            'lama_cicilan_kpr' => $request->lama_cicilan_kpr ? (int) $request->lama_cicilan_kpr : null,
         ]);
 
         $rules = [
@@ -943,6 +1023,10 @@ class PengajuanHoldController extends Controller
             'id_marketing' => 'required|integer|min:0',
             'jenis_perumahan' => 'required|in:Subsidi,Komersil',
             'booking_fee' => 'required|numeric|gt:0',
+            'dp_kpr' => 'nullable|integer|min:0',
+            'lama_cicilan_kpr' => 'nullable|integer|in:120,180,240',
+            'cicilan_kpr' => 'nullable|integer|min:0',
+            'tgl_tempo_cicilan_1' => 'nullable|date',
         ];
         foreach (['npwp', 'no_bpjs_kes', 'nama_saudara', 'no_telp_saudara', 'pekerjaan', 'status_pernikahan', 'nama_p', 'nik_p'] as $field) {
             $rules[$field] = 'nullable|string|max:255';
@@ -959,6 +1043,12 @@ class PengajuanHoldController extends Controller
         if ((int) $request->stt_reg === 2 && $request->jenis_pembelian === 'Cash Bertahap') {
             $rules['termin_x_cash_b'] = 'required|integer|min:1';
         }
+        if ((int) $request->stt_reg === 2 && $request->jenis_pembelian === 'KPR'
+            && KprSimulation::isSubsidiTipe36($request->jenis_perumahan, KavlingPeta::find($request->id_kavling)?->tipe_bangunan)) {
+            $rules['lama_cicilan_kpr'] = 'required|integer|in:120,180,240';
+            $rules['cicilan_kpr'] = 'required|integer|min:0';
+            $rules['dp_kpr'] = 'nullable|integer|min:0';
+        }
 
         $messages = [
             'stt_reg.required'            => 'Status Verifikasi wajib dipilih!',
@@ -973,6 +1063,9 @@ class PengajuanHoldController extends Controller
             'termin_x_cash_b.required_if' => 'Termin wajib diisi!',
             'termin_x_cash_b.integer'     => 'Termin harus berupa angka.',
             'termin_x_cash_b.min'         => 'Termin minimal 1 bulan.',
+            'lama_cicilan_kpr.required'   => 'Tenor KPR wajib dipilih!',
+            'lama_cicilan_kpr.in'         => 'Tenor KPR harus 10, 15, atau 20 tahun.',
+            'cicilan_kpr.required'        => 'Cicilan KPR wajib diisi!',
         ];
 
         $rules['kontak_darurat_1'] = 'nullable|string|max:255';
@@ -991,6 +1084,15 @@ class PengajuanHoldController extends Controller
         $rules['nama_pemilik_kontak_darurat_5'] = 'nullable|string|max:255';
         $rules['keterangan_kontak_darurat_5'] = 'nullable|string|max:255';
         $validated = $request->validate($rules, $messages, $attachments->attributes($data));
+
+        if ((int) $request->stt_reg === 2) {
+            $this->validateKprSimulation($request, KavlingPeta::find($request->id_kavling));
+            foreach (['dp_kpr', 'lama_cicilan_kpr', 'cicilan_kpr', 'tgl_tempo_cicilan_1'] as $kprField) {
+                if ($request->filled($kprField)) {
+                    $validated[$kprField] = $request->input($kprField);
+                }
+            }
+        }
 
         $copiedFiles = [];
         $newFiles = [];
@@ -1032,6 +1134,10 @@ class PengajuanHoldController extends Controller
                     $db = [
                         'stt_reg'         => $request->stt_reg,
                         'jenis_pembelian' => $request->jenis_pembelian,
+                        'dp_kpr' => $request->dp_kpr,
+                        'lama_cicilan_kpr' => $request->lama_cicilan_kpr,
+                        'cicilan_kpr' => $request->cicilan_kpr,
+                        'tgl_tempo_cicilan_1' => $request->tgl_tempo_cicilan_1,
                     ];
                 }
 
@@ -1043,6 +1149,10 @@ class PengajuanHoldController extends Controller
                 $rincian = $data->rincian_biaya ?? [];
                 $bookingFee = (int) ($data->booking_fee ?? 0);
                 $sisaBayar  = $data->total_harga - $bookingFee;
+
+                $komponenIds = \Illuminate\Support\Facades\Schema::hasTable('komponen_biaya')
+                    ? \App\Models\KomponenBiaya::whereIn('nama', collect($rincian)->pluck('nama')->all())->pluck('id', 'nama')
+                    : collect();
 
                 foreach ($rincian as $item) {
                     $nama  = $item['nama'] ?? '';
@@ -1063,6 +1173,7 @@ class PengajuanHoldController extends Controller
                         'terbayar'        => $terbayar,
                         'sisa_bayar'      => $sisa,
                         'tgl_pelunasan'   => null,
+                        'id_komponen_biaya' => $komponenIds[$nama] ?? null,
                     ]);
                 }
 

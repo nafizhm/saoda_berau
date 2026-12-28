@@ -82,11 +82,16 @@ class SPPRController extends Controller
         if ($request->filled('booking_id')) {
             $booking = \App\Models\PengajuanHold::with('kavling')->findOrFail($request->booking_id);
             $parts = explode('-', $booking->kavling->kode_kavling ?? '', 2);
+            $customerForBooking = (int) $booking->stt_reg === 2
+                ? Customer::where('id_kavling', $booking->id_kavling)
+                    ->where('nik', $booking->nik)
+                    ->where(fn ($query) => $query->where('stt_arsip', 0)->orWhereNull('stt_arsip'))->first()
+                : null;
+            $isKprSubsidiTipe36 = $booking->jenis_pembelian === 'KPR'
+                && \App\Support\KprSimulation::isSubsidiTipe36($booking->jenis_perumahan, $booking->kavling?->tipe_bangunan);
             $bookingData = [
                 'id_booking' => $booking->id,
-                'id_customer' => (int) $booking->stt_reg === 2 ? Customer::where('id_kavling', $booking->id_kavling)
-                    ->where('nik', $booking->nik)
-                    ->where(fn ($query) => $query->where('stt_arsip', 0)->orWhereNull('stt_arsip'))->value('id') : null,
+                'id_customer' => $customerForBooking?->id,
                 'nama' => $booking->nama_lengkap, 'nik' => $booking->nik,
                 'alamat' => $booking->alamat_ktp ?: $booking->alamat_domisili,
                 'no_telp' => $booking->no_telp, 'pekerjaan' => $booking->pekerjaan,
@@ -95,17 +100,26 @@ class SPPRController extends Controller
                 'type_luas_tanah' => ($booking->kavling->tipe_bangunan ?? $booking->kavling->luas_bangunan ?? '') . ' / ' . ($booking->kavling->luas_tanah ?? '') . ' M²',
                 'tahun_pembangunan' => now()->year,
                 'id_rumah' => $booking->kavling->id_rumah_sikumbang ?? '',
-                'uang_muka_user' => $booking->dp_kpr ?? $booking->dp_cash_b ?? 0,
+                'uang_muka_user' => $isKprSubsidiTipe36
+                    ? \App\Support\KprSimulation::uangMukaNetUser()
+                    : ($booking->dp_kpr ?? $booking->dp_cash_b ?? 0),
                 'luas_bangunan' => $booking->kavling->luas_bangunan ?? 0,
                 'luas_tanah' => $booking->kavling->luas_tanah ?? 0,
                 'blok' => $parts[0], 'no' => $parts[1] ?? '',
-                'harga_jual' => $booking->total_harga ?? $booking->kavling->hrg_jual ?? 0,
+                'harga_jual' => $isKprSubsidiTipe36
+                    ? \App\Support\KprSimulation::HARGA_RUMAH
+                    : ($booking->total_harga ?? $booking->kavling->hrg_jual ?? 0),
                 'biaya_surat_surat' => $booking->kavling->biaya_surat ?? 0,
                 'peningkatan_mutu' => $booking->kavling->peningkatan_mutu ?? 0,
                 'jumlah_booking_fee' => $booking->booking_fee ?? 0,
                 'nominal_dp' => $booking->dp_kpr ?? $booking->dp_cash_b ?? 0,
                 'cicilan_per_bulan' => $booking->cicilan_kpr ?? 0,
-                'asumsi_plafon_kpr' => 0,
+                'asumsi_plafon_kpr' => $isKprSubsidiTipe36
+                    ? \App\Support\KprSimulation::PLAFOND
+                    : ((int) ($customerForBooking?->estimasi_plafon ?? 0)),
+                'sb_um' => $isKprSubsidiTipe36
+                    ? \App\Support\KprSimulation::SUBSIDI_UANG_MUKA
+                    : ((int) ($customerForBooking?->sbum ?? 0)),
             ];
         }
         if ($bookingData) {

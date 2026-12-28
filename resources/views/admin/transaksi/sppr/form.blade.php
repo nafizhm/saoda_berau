@@ -56,10 +56,10 @@
                 <h6 class="font-weight-bold mb-3">Harga Pesanan</h6>
                 @php
                     $hargaDefaults = [
-                        'harga_jual' => 173000000,
-                        'uang_muka_user' => 4650000,
-                        'sb_um' => 4000000,
-                        'asumsi_plafon_kpr' => 164350000,
+                        'harga_jual' => \App\Support\KprSimulation::HARGA_RUMAH,
+                        'uang_muka_user' => \App\Support\KprSimulation::uangMukaNetUser(),
+                        'sb_um' => \App\Support\KprSimulation::SUBSIDI_UANG_MUKA,
+                        'asumsi_plafon_kpr' => \App\Support\KprSimulation::PLAFOND,
                     ];
                 @endphp
                 @foreach (['harga_jual' => 'Harga Jual', 'uang_muka_user' => 'Uang Muka User', 'sb_um' => 'Subsidi Bantuan Uang Muka (SBUM)', 'asumsi_plafon_kpr' => 'Nilai KPR ( Plafond )'] as $field => $label)

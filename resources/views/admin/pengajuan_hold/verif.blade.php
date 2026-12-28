@@ -283,6 +283,35 @@
                                         </div>
                                     </div>
 
+                                    <!-- KPR ==================================> -->
+                                    <hr class="hr-transaksi" style="display: none;">
+                                    <div id="trx_kpr" style="display: none;">
+                                        <div class="form-group row">
+                                            <label class="col-sm-4 col-form-label">Uang Muka (DP)</label>
+                                            <div class="col-sm-4">
+                                                <div class="input-group">
+                                                    <span class="input-group-text">Rp.</span>
+                                                    <input name="dp_kpr" id="dp_kpr" class="form-control format-number"
+                                                        value="{{ isset($data->dp_kpr) && $data->dp_kpr ? number_format((int) $data->dp_kpr, 0, ',', '.') : number_format(\App\Support\KprSimulation::UANG_MUKA, 0, ',', '.') }}">
+                                                </div>
+                                                <small class="text-muted">Subsidi Rp{{ number_format(\App\Support\KprSimulation::SUBSIDI_UANG_MUKA, 0, ',', '.') }} · Plafond Rp{{ number_format(\App\Support\KprSimulation::PLAFOND, 0, ',', '.') }}</small>
+                                            </div>
+                                        </div>
+                                        <div class="form-group row">
+                                            <label class="col-sm-4 col-form-label">Tenor KPR</label>
+                                            <div class="col-sm-4">
+                                                <select name="lama_cicilan_kpr" id="lama_cicilan_kpr" class="form-control">
+                                                    <option value="">Pilih Tenor</option>
+                                                    @foreach (\App\Support\KprSimulation::TABLE as $bulan => $cicilan)
+                                                        <option value="{{ $bulan }}" {{ (int) ($data->lama_cicilan_kpr ?? 0) === $bulan ? 'selected' : '' }}>{{ intdiv($bulan, 12) }} Tahun — Rp{{ number_format($cicilan, 0, ',', '.') }}/bln</option>
+                                                    @endforeach
+                                                </select>
+                                                <input type="hidden" name="cicilan_kpr" id="cicilan_kpr" value="{{ $data->cicilan_kpr ?? '' }}">
+                                                <small class="text-muted" id="cicilan-kpr-info"></small>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     
 </div>
 
@@ -495,6 +524,7 @@
             function hideAllTransactionForms() {
                 $('#trx_cash').hide();
                 $('#trx_cash_bertahap').hide();
+                $('#trx_kpr').hide();
                 $('.hr-transaksi').hide();
             }
 
@@ -511,10 +541,24 @@
                         $('#trx_cash_bertahap').prev('.hr-transaksi').show();
                         $('#trx_cash_bertahap').show();
                         break;
+                    case 'KPR':
+                        $('#trx_kpr').prev('.hr-transaksi').show();
+                        $('#trx_kpr').show();
+                        break;
                 }
             });
 
             $('#jenis_pembelian').trigger('change');
+
+            const kprTableVerif = @json(\App\Support\KprSimulation::TABLE);
+            function syncCicilanKprVerif() {
+                const lama = parseInt($('#lama_cicilan_kpr').val(), 10);
+                const cicilan = kprTableVerif[lama];
+                $('#cicilan_kpr').val(cicilan || '');
+                $('#cicilan-kpr-info').text(cicilan ? 'Cicilan: Rp' + cicilan.toLocaleString('id-ID') + '/bulan' : '');
+            }
+            $('#lama_cicilan_kpr').on('change', syncCicilanKprVerif);
+            syncCicilanKprVerif();
         });
 
 
