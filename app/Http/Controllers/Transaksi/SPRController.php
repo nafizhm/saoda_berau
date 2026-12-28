@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use PhpOffice\PhpWord\TemplateProcessor;
+use setasign\Fpdi\Tcpdf\Fpdi;
 use Yajra\DataTables\Facades\DataTables;
 use Carbon\Carbon;
 
@@ -50,7 +50,7 @@ class SPRController extends Controller
                     return 'Rp ' . number_format($row->cicilan_per_bulan, 0, ',', '.');
                 })
                 ->addColumn('action', function ($row) use ($permissions) {
-                    $cetakUrl = route('spr.cetak', $row->id);
+                    $cetakUrl = route('spr.pdf', $row->id);
                     $editUrl = route('spr.edit', $row->id);
                     $deleteUrl = route('spr.destroy', $row->id);
 
@@ -537,178 +537,220 @@ class SPRController extends Controller
     }
 
 
-    public function cetak($id)
-    {
-        $spr = SPR::with(['customer.lokasi', 'booking.lokasi'])->findOrFail($id);
-
-        return view('admin.transaksi.spr.cetak', compact('spr'));
-    }
-
     /**
-     * Pratinjau SPR sebagai PDF hasil render Word atas file .docx yang sama.
-     * PDF dihasilkan sekali per SPR dan disimpan; file Word template tetap
-     * menjadi sumber kebenaran (proses word() tidak diubah).
+     * Cetak SPR sebagai PDF: background kosong public/templates/spr.pdf
+     * ditimpa data SPR pakai TCPDF/FPDI (pola sama seperti kwitansi di
+     * PembayaranController::cetak). Tanpa Word/LibreOffice/shell_exec.
+     *
+     * Koordinat mm dikalibrasi dari background spr.pdf: nilai pemohon mulai
+     * x = 28,5-33,4 setelah label, kolom pasangan x = 106,9 dgn nilai x = 118,5,
+     * seksi pekerjaan mulai x = 61,9, pasangan x = 152,1, tanda tangan
+     * x = 53,8/146,8 (hal.1) dan 52,4/142,4 (hal.3). Kalau template diubah,
+     * kalibrasi ulang sebelum deploy.
      */
-    public function previewPdf($id)
-    {
-        $spr = SPR::findOrFail($id);
-        $dir = storage_path('app/spr-preview');
-        if (! is_dir($dir)) {
-            mkdir($dir, 0755, true);
-        }
-        $pdf = $dir . '/spr-' . $spr->id . '.pdf';
-        $docx = $dir . '/spr-' . $spr->id . '.docx';
-
-        $templatePath = public_path('templates/spr-template.docx');
-        $templateMtime = file_exists($templatePath) ? filemtime($templatePath) : 0;
-        if (! file_exists($pdf) || filemtime($pdf) < max($spr->updated_at?->timestamp ?? 0, $templateMtime)) {
-            $this->renderWordToPdf($spr, $docx, $pdf);
-        }
-
-        return response()->file($pdf, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="SPR-' . $spr->id . '.pdf"',
-        ]);
-    }
-
-    private function renderWordToPdf(SPR $spr, string $docxPath, string $pdfPath): void
-    {
-        // 1) Isi template Word persis seperti download Word.
-        $wordResponse = $this->word(new Request, $spr->id);
-        $filledDocx = $wordResponse->getFile()->getPathname();
-        copy($filledDocx, $docxPath);
-
-        // 2) Konversi ke PDF mengikuti Word yang terpasang (render persis file aslinya).
-        //    Urutan yang terbukti jalan di Word 16.x: satu blok tell, variabel dokumen di
-        //    dalamnya, display alerts none (tanpa dialog), close lewat variabel yang sama.
-        if (PHP_OS_FAMILY === 'Darwin' && is_dir('/Applications/Microsoft Word.app')) {
-            $pdfAsText = str_replace('\\', '\\\\', $pdfPath);
-            $script = tempnam(sys_get_temp_dir(), 'sprword') . '.scpt';
-            file_put_contents($script, <<<APPLESCRIPT
-tell application "Microsoft Word"
-	set display alerts to alerts none
-	open POSIX file "{$docxPath}"
-	delay 1
-	set theDoc to active document
-	save as theDoc file name "{$pdfAsText}" file format format PDF
-	close theDoc saving no
-end tell
-APPLESCRIPT
-            );
-            $cmd = 'osascript ' . escapeshellarg($script) . ' 2>&1';
-            exec($cmd, $out, $code);
-            @unlink($script);
-            if ($code !== 0 || ! file_exists($pdfPath)) {
-                throw new \RuntimeException('Gagal membuat pratinjau PDF dari Word: ' . implode(' ', $out));
-            }
-
-            return;
-        }
-
-        if (PHP_OS_FAMILY === 'Darwin' && file_exists('/Applications/LibreOffice.app/Contents/MacOS/soffice')) {
-            $cmd = '/Applications/LibreOffice.app/Contents/MacOS/soffice --headless --convert-to pdf --outdir '
-                . escapeshellarg(dirname($pdfPath)) . ' ' . escapeshellarg($docxPath) . ' 2>&1';
-            exec($cmd, $out, $code);
-            $generated = dirname($docxPath) . '/' . pathinfo($docxPath, PATHINFO_FILENAME) . '.pdf';
-            if ($code === 0 && file_exists($generated) && $generated !== $pdfPath) {
-                rename($generated, $pdfPath);
-            }
-            if (file_exists($pdfPath)) {
-                return;
-            }
-        }
-
-        $soffice = trim((string) shell_exec('command -v soffice libreoffice 2>/dev/null | head -n 1'));
-        if ($soffice !== '') {
-            $cmd = $soffice . ' --headless --convert-to pdf --outdir '
-                . escapeshellarg(dirname($pdfPath)) . ' ' . escapeshellarg($docxPath) . ' 2>&1';
-            exec($cmd, $out, $code);
-            $generated = dirname($docxPath) . '/' . pathinfo($docxPath, PATHINFO_FILENAME) . '.pdf';
-            if ($code === 0 && file_exists($generated) && $generated !== $pdfPath) {
-                rename($generated, $pdfPath);
-            }
-            if (file_exists($pdfPath)) {
-                return;
-            }
-        }
-
-        throw new \RuntimeException('Tidak ada converter Word/LibreOffice untuk pratinjau PDF di server ini. Silakan pakai tombol Unduh Word.');
-    }
-
-
-    public function word(Request $request, $id)
+    public function cetakPdf($id)
     {
         $spr = SPR::with(['customer.lokasi', 'booking.lokasi'])->findOrFail($id);
+        $backgroundPath = public_path('templates/spr.pdf');
+        abort_unless(file_exists($backgroundPath), 500, 'Background SPR tidak ditemukan.');
+
         $tanggal = ($spr->created_at ?? now())->locale('id');
         $bulan = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
-        $template = new TemplateProcessor(public_path('templates/spr-template.docx'));
 
-        $customer = $spr->customer;
-        $booking = $spr->booking;
-        $namaPasangan = $spr->nama_pasangan ?: ($customer?->nama_p ?? $booking?->nama_p ?? '');
-        $nikPasangan = $spr->nik_pasangan ?: ($customer?->nik_p ?? $booking?->nik_p ?? '');
+        $namaPasangan = $spr->nama_pasangan ?: ($spr->customer?->nama_p ?? $spr->booking?->nama_p ?? '');
+        $nikPasangan = $spr->nik_pasangan ?: ($spr->customer?->nik_p ?? $spr->booking?->nik_p ?? '');
         $pekerjaanPasangan = $spr->pekerjaan_pasangan ?: '';
         $uang = fn ($v) => $v === null || $v === '' ? '' : number_format((int) $v, 0, ',', '.');
-        // Placeholder checkbox di template menempati spasi di dalam "[ ]", jadi isinya hanya "x" atau kosong.
-        $check = fn (bool $on) => $on ? 'x' : '';
         $sumber = (string) ($spr->sumber_info ?? '');
 
-        $values = [
-            'no_spr' => $spr->no_spr ?: '...../SPR/' . $bulan[$tanggal->month] . '/' . $tanggal->year,
-            'tanggal' => $tanggal->translatedFormat('j F Y'),
-            'nama' => $spr->nama, 'nik' => $spr->nik ?? '', 'no_telp' => $spr->no_telp,
-            'pekerjaan' => $spr->pekerjaan ?? '', 'alamat' => $spr->alamat,
-            'nama_pasangan' => $namaPasangan, 'nik_pasangan' => $nikPasangan,
-            'no_hp_pasangan' => $spr->no_hp_pasangan ?? '', 'pekerjaan_pasangan' => $pekerjaanPasangan,
-            'perumahan' => LokasiKavling::find($spr->id_lokasi)?->nama_kavling
-                ?? $spr->customer?->lokasi?->nama_kavling ?? $spr->booking?->lokasi?->nama_kavling ?? '-',
-            'tipe_rumah' => $spr->type_luas_tanah
-                ? explode('/', $spr->type_luas_tanah)[0] ?? $spr->type_luas_tanah
-                : (string) ($spr->luas_bangunan ?? ''),
-            'blok' => $spr->blok ?? '', 'no' => $spr->no ?? '',
-            'lb' => $spr->luas_bangunan !== null && $spr->luas_bangunan !== '' ? (string) $spr->luas_bangunan : '',
-            'lt' => $spr->luas_tanah !== null && $spr->luas_tanah !== '' ? (string) $spr->luas_tanah : '',
-            'harga_jual' => $uang($spr->harga_jual),
-            'uang_muka' => $uang($spr->uang_muka_user ?? $spr->nominal_dp),
-            'sbum' => $uang($spr->sb_um),
-            'plafon' => $uang($spr->asumsi_plafon_kpr),
-            'lama_bekerja' => $spr->lama_bekerja !== null && $spr->lama_bekerja !== '' ? (string) $spr->lama_bekerja : '',
-            'instansi' => $spr->instansi ?? '',
-            'alamat_tempat_kerja' => $spr->alamat_tempat_kerja ?? '',
-            'penghasilan_pokok' => $uang($spr->penghasilan_pokok),
-            'penghasilan_lain' => $uang($spr->penghasilan_lain),
-            'cicilan_berjalan' => $uang($spr->cicilan_berjalan),
-            'sisa_cicilan' => $spr->sisa_cicilan !== null && $spr->sisa_cicilan !== '' ? (string) $spr->sisa_cicilan : '',
-            'riwayat_menunggak_ya' => $check($spr->riwayat_menunggak === 'Ya'),
-            'riwayat_menunggak_tidak' => $check($spr->riwayat_menunggak === 'Tidak'),
-            'lama_bekerja_pasangan' => $spr->lama_bekerja_pasangan !== null && $spr->lama_bekerja_pasangan !== '' ? (string) $spr->lama_bekerja_pasangan : '',
-            'instansi_pasangan' => $spr->instansi_pasangan ?? '',
-            'alamat_tempat_kerja_pasangan' => $spr->alamat_tempat_kerja_pasangan ?? '',
-            'penghasilan_pokok_pasangan' => $uang($spr->penghasilan_pokok_pasangan),
-            'penghasilan_lain_pasangan' => $uang($spr->penghasilan_lain_pasangan),
-            'cicilan_berjalan_pasangan' => $uang($spr->cicilan_berjalan_pasangan),
-            'sisa_cicilan_pasangan' => $spr->sisa_cicilan_pasangan !== null && $spr->sisa_cicilan_pasangan !== '' ? (string) $spr->sisa_cicilan_pasangan : '',
-            'riwayat_menunggak_pasangan_ya' => $check($spr->riwayat_menunggak_pasangan === 'Ya'),
-            'riwayat_menunggak_pasangan_tidak' => $check($spr->riwayat_menunggak_pasangan === 'Tidak'),
-            'sumber_info_media_sosial' => $check($sumber === 'Media Sosial'),
-            'sumber_info_teman' => $check($sumber === 'Teman / Keluarga'),
-            'sumber_info_brosur' => $check($sumber === 'Brosur'),
-            'sumber_info_internet' => $check($sumber === 'Internet'),
-            'sumber_info_lainnya' => $check($sumber === 'Lainnya'),
-            'nama_ttd' => strtoupper(trim((string) $spr->nama)),
-            'nama_pasangan_ttd' => strtoupper(trim((string) $namaPasangan)),
-        ];
-        foreach ($values as $key => $value) {
-            $template->setValue($key, htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8'));
-        }
-        $path = $template->save();
-        if ($request->boolean('inline')) {
-            return response()->file($path, [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            ])->deleteFileAfterSend(true);
+        $di = fn ($v) => (string) ($v ?? '');
+        $nilaiPasangan = fn ($v, $fallback) => $v !== null && $v !== '' ? (string) $v : (string) ($fallback ?? '');
+
+        $pdf = new Fpdi('P', 'mm', 'A4', true, 'UTF-8', false);
+        $pdf->SetTitle('SPR - ' . ($spr->nama ?? $spr->id));
+        $pdf->SetAuthor('PT SAODA ENERGY LAND');
+        $pdf->SetMargins(0, 0, 0);
+        $pdf->SetAutoPageBreak(false, 0);
+        $pdf->setPrintHeader(false);
+        $pdf->setPrintFooter(false);
+        $pdf->setCellPaddings(0, 0, 0, 0);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->setSourceFile($backgroundPath);
+
+        // Tutup dulu placeholder background (titik-titik / teks bawaan) dengan
+        // kotak putih sebelum nilai ditulis, supaya tidak dobel/garuk seperti
+        // contoh Word: area isian di spr.pdf memang kosong setelah ditutup.
+        $tutup = function (float $x, float $y, float $w, float $h = 4.6) use ($pdf) {
+            $pdf->SetFillColor(255, 255, 255);
+            $pdf->Rect($x, $y, $w, $h, 'F');
+        };
+
+        $teks = function (float $x, float $y, string $v, float $w = 86, float $h = 4.4, bool $wrap = false, bool $cover = false, string $align = 'L') use ($pdf, $tutup) {
+            if (trim($v) === '') {
+                return;
+            }
+            if ($cover) {
+                $tutup($x - 0.4, $y - 0.3, $w + 0.8, $h + 0.6);
+            }
+            $pdf->SetFont('helvetica', '', 10);
+            $align = $align === 'C' ? 'C' : 'L';
+            $pdf->MultiCell($w, $h, $v, 0, $align, false, 0, $x, $y, true, 0, false, $wrap, $h, 'T', true);
+        };
+
+        // Uang: "Rp" background menempel ke label kiri ("Harga Jual: Rp"),
+        // sedangkan nominal ditulis di kolom lurus — jadi Rp terlihat jauh
+        // ke kiri dan angka menggantung. Tutup Rp lama, tulis "Rp <nominal>"
+        // (1 spasi) sebagai satu kesatuan di kolom nominal.
+        // $rpX/$rpY = kotak Rp background yang ditutup (x0, y0 dari spr.pdf).
+        $uangTeks = function (float $rpX, float $rpY, float $x, float $y, string $v, float $w) use ($pdf, $tutup) {
+            if (trim($v) === '') {
+                return;
+            }
+            $tutup($rpX - 0.3, $rpY - 0.3, 4.7, 5.0);
+            $pdf->SetFont('helvetica', '', 10);
+            $pdf->MultiCell($w, 4.4, 'Rp ' . $v, 0, 'L', false, 0, $x, $y, true, 0, false, false, 4.4, 'T', true);
+        };
+
+        // Centang "[   ]" ditulis persis seperti contoh Word: huruf 'x'
+        // regular langsung sesudah kurung '[' ("[x ]"), bukan bold di tengah
+        // kotak — kalau digeser/center, x menimpa kurung dan terlihat kotor.
+        // $x di bawah = posisi '[' background + lebar glif '[' (1,04 mm).
+        $centang = function (float $x, float $y, bool $on) use ($pdf) {
+            if (! $on) {
+                return;
+            }
+            $pdf->SetFont('helvetica', '', 10);
+            $pdf->MultiCell(3, 4.4, 'x', 0, 'L', false, 0, $x, $y, true, 0, false, false, 4.4, 'T', true);
+        };
+
+        // ---------- Halaman 1 ----------
+        $pdf->AddPage('P', 'A4');
+        $pdf->useTemplate($pdf->importPage(1), 0, 0, 210, 297);
+
+        $teks(24.8, 26.1, $di($spr->no_spr) !== '' ? $di($spr->no_spr) : '...../SPR/' . $bulan[$tanggal->month] . '/' . $tanggal->year, 96, 4.4, false, true);
+        $teks(138.4, 26.1, $tanggal->translatedFormat('j F Y'), 54, 4.4, false, true);
+
+        // Semua nilai satu kolom lurus seperti Rincian Pekerjaan: pemohon
+        // x=34,6 (label terpanjang "Pekerjaan:" berakhir 33,12 + 1,5),
+        // pasangan x=124,6 (berakhir 123,11 + 1,5). Jangan per-baris.
+        $teks(34.6, 45.8, $di($spr->nama), 70);
+        $teks(124.6, 45.8, $di($namaPasangan), 68);
+        $teks(34.6, 51.3, $di($spr->nik), 70);
+        $teks(124.6, 51.3, $di($nikPasangan), 68);
+        $teks(34.6, 56.8, $di($spr->no_telp), 70);
+        $teks(124.6, 56.8, $di($spr->no_hp_pasangan), 68);
+        $teks(34.6, 62.2, $di($spr->pekerjaan), 70);
+        $teks(124.6, 61.9, $di($pekerjaanPasangan), 68);
+        $teks(34.6, 67.7, $di($spr->alamat), 160, 4.4, true);
+
+        $perumahan = LokasiKavling::find($spr->id_lokasi)?->nama_kavling
+            ?? $spr->customer?->lokasi?->nama_kavling ?? $spr->booking?->lokasi?->nama_kavling;
+        // Background sudah berisi "Grand City Sambaliung" — tutup dulu, baru
+        // tulis nama dari data supaya tidak dobel (kasus SPR #3: lokasi
+        // Green Anugerah, background tetap Sambaliung).
+        if ($perumahan !== null && trim((string) $perumahan) !== '') {
+            $tutup(46.5, 81.7, 120, 5.0);
+            $teks(46.9, 82.0, (string) $perumahan, 145);
         }
 
-        return response()->download($path, 'SPR-' . $spr->id . '.docx')->deleteFileAfterSend(true);
+        $tipeRumah = $spr->type_luas_tanah
+            ? explode('/', $spr->type_luas_tanah)[0]
+            : (string) ($spr->luas_bangunan ?? '');
+        $teks(37.4, 87.5, trim($tipeRumah), 14);
+        $teks(62.2, 87.5, $di($spr->blok), 25);
+        $teks(95.9, 87.5, $di($spr->no), 28);
+        $teks(131.3, 87.5, $di($spr->luas_bangunan) !== '' ? $spr->luas_bangunan . ' m²' : '', 29);
+        $teks(167.0, 87.5, $di($spr->luas_tanah) !== '' ? $spr->luas_tanah . ' m²' : '', 28);
+
+        // Rp ditulis ulang nempel ke nominal di kolom lurus (46,0 / 136,5):
+        // kotak Rp background yang ditutup: Harga Jual 34,39@101,67, Uang Muka
+        // 125,64@101,67, SBUM 27,98@107,14, KPR Bank 123,18@107,14 (spr.pdf).
+        $uangTeks(34.4, 101.7, 46.0, 101.7, $uang($spr->harga_jual), 58);
+        $uangTeks(125.6, 101.7, 136.5, 101.7, $uang($spr->uang_muka_user ?? $spr->nominal_dp), 57);
+        $uangTeks(28.0, 107.1, 46.0, 107.1, $uang($spr->sb_um), 58);
+        $uangTeks(123.2, 107.1, 136.5, 107.1, $uang($spr->asumsi_plafon_kpr), 57);
+
+        // Nama tepat di atas garis titik background — tutup titiknya dulu
+        // lalu tulis tengah supaya terlihat seperti contoh Word.
+        $tutup(41.2, 154.9, 40.4, 4.6);
+        $teks(41.2, 154.9, strtoupper(trim((string) $namaPasangan)), 40.4, 4.4, false, false, 'C');
+        $tutup(134.1, 154.9, 41.2, 4.6);
+        $teks(134.1, 154.9, strtoupper(trim((string) $spr->nama)), 41.2, 4.4, false, false, 'C');
+
+        // ---------- Halaman 2 ----------
+        $pdf->AddPage('P', 'A4');
+        $pdf->useTemplate($pdf->importPage(2), 0, 0, 210, 297);
+
+        // Kolom sama dengan halaman 1 (34,6 / 124,6) supaya lurus antar-baris.
+        $teks(34.6, 42.7, $di($spr->nama), 70);
+        $teks(124.6, 42.7, $di($namaPasangan), 68);
+        $teks(34.6, 48.2, $di($spr->nik), 70);
+        $teks(124.6, 48.2, $di($nikPasangan), 68);
+        $teks(34.6, 53.7, $di($spr->no_telp), 70);
+        $teks(124.6, 53.7, $di($spr->no_hp_pasangan), 68);
+        $teks(34.6, 59.2, $di($spr->alamat), 160, 4.4, true);
+
+        $teks(62.1, 78.9, $di($spr->pekerjaan), 41);
+        $teks(152.1, 78.9, $di($pekerjaanPasangan), 41);
+        // "Tahun" background (x=61,9 & 151,9) ditutup dulu, lalu nilai +
+        // Tahun ditulis sekali jalan seperti contoh Word ("5 Tahun") —
+        // kalau hanya nilai yang ditulis, huruf T background tertimpa.
+        $tutup(61.5, 84.1, 12, 5.0);
+        $teks(62.1, 84.4, trim($di($spr->lama_bekerja) . ' Tahun'), 20);
+        $tutup(151.5, 84.1, 12, 5.0);
+        $teks(152.1, 84.4, trim($nilaiPasangan($spr->lama_bekerja_pasangan, '') . ' Tahun'), 20);
+        $teks(62.1, 89.9, $di($spr->instansi), 41, 4.4, true);
+        $teks(152.1, 89.9, $di($spr->instansi_pasangan), 41, 4.4, true);
+        $teks(62.1, 95.3, $di($spr->alamat_tempat_kerja), 41, 8.8, true);
+        $teks(152.1, 95.3, $di($spr->alamat_tempat_kerja_pasangan), 41, 8.8, true);
+
+        // Rp ditulis ulang nempel ke nominal di kolom Rincian Pekerjaan
+        // (62,1 / 152,1) supaya satu garis lurus dan Rp tidak jauh ke kiri:
+        // kotak Rp background: Pokok 47,37/137,36@115,08, Lain 44,37/134,37
+        // @120,55, Cicilan Berjalan 42,68/132,67@126,02 (spr.pdf).
+        $uangTeks(47.4, 115.1, 62.1, 115.1, $uang($spr->penghasilan_pokok), 41);
+        $uangTeks(137.4, 115.1, 152.1, 115.1, $uang($spr->penghasilan_pokok_pasangan), 41);
+        $uangTeks(44.4, 120.6, 62.1, 120.6, $uang($spr->penghasilan_lain), 41);
+        $uangTeks(134.4, 120.6, 152.1, 120.6, $uang($spr->penghasilan_lain_pasangan), 41);
+        $uangTeks(42.7, 126.0, 62.1, 126.0, $uang($spr->cicilan_berjalan), 41);
+        $uangTeks(132.7, 126.0, 152.1, 126.0, $uang($spr->cicilan_berjalan_pasangan), 41);
+        // "Bulan" background ditutup lalu ditulis ulang bersama angkanya
+        // ("12 Bulan") seperti Lama Bekerja — kalau tidak, jarak angka ke
+        // Bulan beda antara 1 dan 2 digit ("12 Bulan" vs "0   Bulan").
+        $tutup(61.5, 131.2, 10, 5.0);
+        $teks(62.1, 131.5, trim($di($spr->sisa_cicilan) . ' Bulan'), 20);
+        $tutup(151.5, 131.2, 10, 5.0);
+        $teks(152.1, 131.5, trim($nilaiPasangan($spr->sisa_cicilan_pasangan, '') . ' Bulan'), 20);
+
+        // Posisi '[' background (spr.pdf): Ya pemohon 63,84 / Tidak 76,09;
+        // pasangan 153,84 / 166,09. y = origin baris 140,27 dikurangi tinggi
+        // cell (4,4) ≈ 137,0. Tambahkan 1,04 (lebar '[') untuk titik x.
+        $centang(64.9, 136.9, ($spr->riwayat_menunggak ?? null) === 'Ya');
+        $centang(77.1, 136.9, ($spr->riwayat_menunggak ?? null) === 'Tidak');
+        $centang(154.9, 136.9, ($spr->riwayat_menunggak_pasangan ?? null) === 'Ya');
+        $centang(167.1, 136.9, ($spr->riwayat_menunggak_pasangan ?? null) === 'Tidak');
+
+        // Sumber info: '[' di 16,94 / 52,94 / 88,94 / 124,94 / 161,03 (spr.pdf).
+        $centang(18.0, 151.1, $sumber === 'Media Sosial');
+        $centang(54.0, 151.1, $sumber === 'Teman / Keluarga');
+        $centang(90.0, 151.1, $sumber === 'Brosur');
+        $centang(126.0, 151.1, $sumber === 'Internet');
+        $centang(162.1, 151.1, $sumber === 'Lainnya');
+
+        // ---------- Halaman 3 ----------
+        $pdf->AddPage('P', 'A4');
+        $pdf->useTemplate($pdf->importPage(3), 0, 0, 210, 297);
+
+        $tutup(39.8, 92.5, 40.4, 4.6);
+        $teks(39.8, 92.5, strtoupper(trim((string) $namaPasangan)), 40.4, 4.4, false, false, 'C');
+        $tutup(129.8, 92.5, 40.4, 4.6);
+        $teks(129.8, 92.5, strtoupper(trim((string) $spr->nama)), 40.4, 4.4, false, false, 'C');
+
+        $filename = 'SPR-' . $spr->id . '.pdf';
+        return response($pdf->Output($filename, 'S'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+        ]);
     }
 
     private function ensureSprAvailable($customerId, $bookingId = null, $exceptId = null, bool $lock = false): void

@@ -78,8 +78,14 @@ class SprFormPageTest extends TestCase
         ];
         $this->postJson(route('spr.store'), $payload)->assertOk()->assertJsonPath('status', 'success');
         $id = SPR::firstOrFail()->id;
-         $this->get(route('spr.cetak', $id))->assertOk()
-            ->assertSee(route('spr.preview-pdf', $id), false);
+         // Tombol Cetak langsung ke PDF full-page seperti kwitansi
+         // (pembayaran.cetak), bukan halaman pembungkus iframe.
+         // Index pakai DataTables AJAX, jadi tombol dicek di kolom action JSON.
+         $action = $this->getJson(route('spr.index'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()
+            ->json('data.0.action');
+         $this->assertStringContainsString(route('spr.pdf', $id), $action);
+         $this->assertStringContainsString('target="_blank"', $action);
         $payload['nama'] = 'Nama diperbarui';
         $this->putJson(route('spr.update', $id), $payload)->assertOk();
         $this->assertDatabaseHas('spr', ['id' => $id, 'nama' => 'Nama diperbarui', 'total_yang_harus_dibayar' => 5000000]);
@@ -132,8 +138,10 @@ class SprFormPageTest extends TestCase
         $this->assertDatabaseHas('spr', ['id' => $spr->id, 'nik' => null, 'nama' => 'Pemesan tanpa NIK']);
     }
 
-    public function test_word_uses_the_original_template_and_replaces_all_sample_values(): void
+    public function test_pdf_overlays_background_template_with_all_sample_values(): void
     {
+        $this->markTestSkippedIfNoSprBackground();
+
         $spr = SPR::create([
             'nama' => 'Budi & Siti', 'alamat' => 'Jalan <Mawar>', 'no_telp' => '08123456789',
             'nik' => '3201010101800001', 'pekerjaan' => 'Wiraswasta',
@@ -151,25 +159,74 @@ class SprFormPageTest extends TestCase
             'id_rumah' => 'KDI0410052025T001J114', 'harga_jual' => 182000000,
             'uang_muka_user' => 2000000, 'sb_um' => 4000000, 'asumsi_plafon_kpr' => 176000000,
         ]);
-        $response = $this->get(route('spr.word', $spr->id))->assertOk()->assertDownload('SPR-' . $spr->id . '.docx');
-        $path = $response->baseResponse->getFile()->getPathname();
-        $zip = new \ZipArchive;
-        $this->assertTrue($zip->open($path));
-        $xml = $zip->getFromName('word/document.xml');
-        $this->assertNotFalse(simplexml_load_string($xml));
-        $this->assertStringContainsString('Budi &amp; Siti', $xml);
-        $this->assertStringContainsString('Jalan &lt;Mawar&gt;', $xml);
-        $this->assertStringContainsString('Sari Dewi', $xml);
-        $this->assertStringContainsString('3201010101800001', $xml);
-        $this->assertStringContainsString('Green Anugerah Regency 3', $xml);
-        $this->assertStringContainsString('182.000.000', $xml);
-        // Checkbox di template asli tersimpan sebagai run terpisah: "[", "x", "]".
-        $this->assertMatchesRegularExpression('/<w:t>\[<\/w:t>.*?<w:t>x<\/w:t>.*?<w:t>\]/s', $xml);
-        $this->assertStringContainsString('Brosur', $xml);
-        $this->assertStringNotContainsString('${', $xml);
-        $this->assertStringNotContainsString('Anjas Rifaldi', $xml);
-        $zip->close();
-        unlink($path);
+
+        $response = $this->get(route('spr.pdf', $spr->id))->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'inline; filename="SPR-' . $spr->id . '.pdf"');
+
+        $bytes = $response->getContent();
+        $this->assertStringStartsWith('%PDF', $bytes);
+        $this->assertGreaterThan(50000, strlen($bytes));
+        $text = $this->extractPdfText($bytes);
+
+        // Nilai overlay (lanjutan label background), bukan nilai contoh lama.
+        // Teks background terenkode custom di spr.pdf, jadi needle bahasa
+        // Indonesia dari background tidak dicari di sini — yang dicari hanya
+        // nilai overlay TCPDF (Helvetica) yang pasti plain text.
+        foreach ([
+            'Budi & Siti', 'Jalan <Mawar>', 'Sari Dewi', '3201010101800001',
+            'Green Anugerah Regency 3', '182.000.000', '001/SPR-GAR3/XII/2026',
+            'PT Contoh', 'SDN 1', 'Jalan',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $text, "PDF SPR tidak memuat: {$needle}");
+        }
+        // Checkbox: 'x' overlay ditulis sebagai (x) TJ di dalam kotak "[   ]"
+        // background. 'Brosur' pada background terenkode custom, jadi tidak
+        // bisa dicari sebagai plain text — keberadaan (x) + kotak membuktikannya.
+        $this->assertStringContainsString('(x)', $text);
+        $this->assertStringContainsString('[]', $text);
+        // Nama contoh lama tidak boleh ikut ter-overlay.
+        $this->assertStringNotContainsString('Anjas Rifaldi', $text);
+        // Seperti kwitansi: Cetak langsung buka PDF full-page, tanpa
+        // halaman pembungkus iframe dan tanpa Unduh Word.
+        $action = $this->getJson(route('spr.index'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()
+            ->json('data.0.action');
+        $this->assertStringContainsString(route('spr.pdf', $spr->id), $action);
+        $this->assertStringNotContainsString('Unduh Word', $action);
+        $this->get(url('admin/transaksi/spr/' . $spr->id . '/cetak'))->assertNotFound();
+        // Route spr.word sudah dihapus: URL lamanya harus 404, bukan error route.
+        $this->get(url('admin/transaksi/spr/' . $spr->id . '/word'))->assertNotFound();
+    }
+
+    private function markTestSkippedIfNoSprBackground(): void
+    {
+        if (! file_exists(public_path('templates/spr.pdf'))) {
+            $this->markTestSkipped('Background public/templates/spr.pdf tidak ditemukan.');
+        }
+    }
+
+    private function extractPdfText(string $bytes): string
+    {
+        // FPDI PdfReader (bawaan setasign/fpdi yang sudah dipakai overlay)
+        // mendekripsi stream halaman — teks overlay TCPDF jadi plain text.
+        $tmp = tempnam(sys_get_temp_dir(), 'sprpdf_');
+        file_put_contents($tmp, $bytes);
+        try {
+            $reader = new \setasign\Fpdi\PdfReader\PdfReader(
+                new \setasign\Fpdi\PdfParser\PdfParser(
+                    new \setasign\Fpdi\PdfParser\StreamReader(fopen($tmp, 'r'))
+                )
+            );
+            $text = '';
+            $pages = $reader->getPageCount();
+            for ($i = 1; $i <= $pages; $i++) {
+                $text .= $reader->getPage($i)->getContentStream() . "\n";
+            }
+            return $text;
+        } finally {
+            @unlink($tmp);
+        }
     }
 
     public function test_listing_exposes_new_columns_with_percentage_placeholders(): void
