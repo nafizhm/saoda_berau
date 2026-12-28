@@ -79,9 +79,7 @@ class SprFormPageTest extends TestCase
         $this->postJson(route('spr.store'), $payload)->assertOk()->assertJsonPath('status', 'success');
         $id = SPR::firstOrFail()->id;
          $this->get(route('spr.cetak', $id))->assertOk()
-            ->assertSee('Green Anugerah Regency 3')->assertSee('36 / 91 M²')
-            ->assertSee('KDI0410052025T001J114')->assertSee('Empat Juta Enam Ratus Lima Puluh Ribu Rupiah')
-            ->assertSee('Kendari,')->assertSee('config_media/logo-aplikasi.png');
+            ->assertSee(route('spr.preview-pdf', $id), false);
         $payload['nama'] = 'Nama diperbarui';
         $this->putJson(route('spr.update', $id), $payload)->assertOk();
         $this->assertDatabaseHas('spr', ['id' => $id, 'nama' => 'Nama diperbarui', 'total_yang_harus_dibayar' => 5000000]);
@@ -138,10 +136,20 @@ class SprFormPageTest extends TestCase
     {
         $spr = SPR::create([
             'nama' => 'Budi & Siti', 'alamat' => 'Jalan <Mawar>', 'no_telp' => '08123456789',
+            'nik' => '3201010101800001', 'pekerjaan' => 'Wiraswasta',
+            'nama_pasangan' => 'Sari Dewi', 'nik_pasangan' => '3201010202800002',
+            'no_hp_pasangan' => '08129876543', 'pekerjaan_pasangan' => 'Guru',
+            'lama_bekerja' => 5, 'instansi' => 'PT Contoh', 'alamat_tempat_kerja' => 'Jl. Merdeka',
+            'penghasilan_pokok' => 5000000, 'penghasilan_lain' => 1000000, 'cicilan_berjalan' => 500000,
+            'sisa_cicilan' => 12, 'riwayat_menunggak' => 'Tidak',
+            'lama_bekerja_pasangan' => 3, 'instansi_pasangan' => 'SDN 1', 'alamat_tempat_kerja_pasangan' => 'Jl. Pendidikan',
+            'penghasilan_pokok_pasangan' => 3000000, 'penghasilan_lain_pasangan' => 0, 'cicilan_berjalan_pasangan' => 0,
+            'sisa_cicilan_pasangan' => 0, 'riwayat_menunggak_pasangan' => 'Tidak',
+            'sumber_info' => 'Brosur',
             'id_lokasi' => 1, 'no_spr' => '001/SPR-GAR3/XII/2026', 'blok' => 'J1', 'no' => '14',
-            'type_luas_tanah' => '36 / 91 M²', 'tahun_pembangunan' => 2026,
-            'id_rumah' => 'KDI0410052025T001J114', 'harga_jual' => 173000000,
-            'uang_muka_user' => 4650000, 'sb_um' => 4000000, 'asumsi_plafon_kpr' => 164350000,
+            'type_luas_tanah' => '36 / 91 M²', 'tahun_pembangunan' => 2026, 'luas_bangunan' => 36, 'luas_tanah' => 91,
+            'id_rumah' => 'KDI0410052025T001J114', 'harga_jual' => 182000000,
+            'uang_muka_user' => 2000000, 'sb_um' => 4000000, 'asumsi_plafon_kpr' => 176000000,
         ]);
         $response = $this->get(route('spr.word', $spr->id))->assertOk()->assertDownload('SPR-' . $spr->id . '.docx');
         $path = $response->baseResponse->getFile()->getPathname();
@@ -150,11 +158,16 @@ class SprFormPageTest extends TestCase
         $xml = $zip->getFromName('word/document.xml');
         $this->assertNotFalse(simplexml_load_string($xml));
         $this->assertStringContainsString('Budi &amp; Siti', $xml);
-        $this->assertStringContainsString('Empat Juta Enam Ratus Lima Puluh Ribu Rupiah', $xml);
+        $this->assertStringContainsString('Jalan &lt;Mawar&gt;', $xml);
+        $this->assertStringContainsString('Sari Dewi', $xml);
+        $this->assertStringContainsString('3201010101800001', $xml);
+        $this->assertStringContainsString('Green Anugerah Regency 3', $xml);
+        $this->assertStringContainsString('182.000.000', $xml);
+        // Checkbox di template asli tersimpan sebagai run terpisah: "[", "x", "]".
+        $this->assertMatchesRegularExpression('/<w:t>\[<\/w:t>.*?<w:t>x<\/w:t>.*?<w:t>\]/s', $xml);
+        $this->assertStringContainsString('Brosur', $xml);
         $this->assertStringNotContainsString('${', $xml);
         $this->assertStringNotContainsString('Anjas Rifaldi', $xml);
-        $this->assertStringNotContainsString('12 Desember 2026', $xml);
-        $this->assertNotFalse($zip->getFromName('word/header1.xml'));
         $zip->close();
         unlink($path);
     }

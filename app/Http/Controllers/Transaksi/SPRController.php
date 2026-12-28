@@ -95,6 +95,8 @@ class SPRController extends Controller
                 'nama' => $booking->nama_lengkap, 'nik' => $booking->nik,
                 'alamat' => $booking->alamat_ktp ?: $booking->alamat_domisili,
                 'no_telp' => $booking->no_telp, 'pekerjaan' => $booking->pekerjaan,
+                'nama_pasangan' => $booking->nama_p ?? '', 'nik_pasangan' => $booking->nik_p ?? '',
+                'no_hp_pasangan' => '', 'pekerjaan_pasangan' => '',
                 'id_marketing' => $booking->id_marketing,
                 'id_lokasi' => $booking->id_lokasi,
                 'type_luas_tanah' => ($booking->kavling->tipe_bangunan ?? $booking->kavling->luas_bangunan ?? '') . ' / ' . ($booking->kavling->luas_tanah ?? '') . ' M²',
@@ -174,6 +176,10 @@ class SPRController extends Controller
                     'peningkatan_mutu' => $customer->peningkatan_mutu ?? 0,
                     'jumlah_booking_fee' => $bookingFee,
                     'pekerjaan' => $customer->pekerjaan ?? '',
+                    'nama_pasangan' => $customer->nama_p ?? '',
+                    'nik_pasangan' => $customer->nik_p ?? '',
+                    'no_hp_pasangan' => '',
+                    'pekerjaan_pasangan' => '',
                     'agama' => $customer->agama ?? '',
                     'sb_um' => $customer->sbum ?? 0,
                 ],
@@ -233,6 +239,27 @@ class SPRController extends Controller
             'id_rumah' => 'nullable|string|max:100',
             'uang_muka_user' => 'nullable|numeric',
             'sb_um' => 'nullable|numeric',
+            'nama_pasangan' => 'nullable|string|max:255',
+            'nik_pasangan' => 'nullable|string|max:32',
+            'no_hp_pasangan' => 'nullable|string|max:32',
+            'pekerjaan_pasangan' => 'nullable|string|max:255',
+            'lama_bekerja' => 'nullable|integer|min:0|max:60',
+            'instansi' => 'nullable|string|max:255',
+            'alamat_tempat_kerja' => 'nullable|string|max:255',
+            'penghasilan_pokok' => 'nullable|numeric|min:0',
+            'penghasilan_lain' => 'nullable|numeric|min:0',
+            'cicilan_berjalan' => 'nullable|numeric|min:0',
+            'sisa_cicilan' => 'nullable|integer|min:0|max:600',
+            'riwayat_menunggak' => 'nullable|in:Ya,Tidak',
+            'lama_bekerja_pasangan' => 'nullable|integer|min:0|max:60',
+            'instansi_pasangan' => 'nullable|string|max:255',
+            'alamat_tempat_kerja_pasangan' => 'nullable|string|max:255',
+            'penghasilan_pokok_pasangan' => 'nullable|numeric|min:0',
+            'penghasilan_lain_pasangan' => 'nullable|numeric|min:0',
+            'cicilan_berjalan_pasangan' => 'nullable|numeric|min:0',
+            'sisa_cicilan_pasangan' => 'nullable|integer|min:0|max:600',
+            'riwayat_menunggak_pasangan' => 'nullable|in:Ya,Tidak',
+            'sumber_info' => 'nullable|in:Media Sosial,Teman / Keluarga,Brosur,Internet,Lainnya',
         ], [
             'id_customer.required' => 'Customer wajib dipilih.',
             'nama.required' => 'Nama wajib diisi.',
@@ -304,6 +331,27 @@ class SPRController extends Controller
                 'id_rumah' => $request->id_rumah,
                 'uang_muka_user' => $request->uang_muka_user,
                 'sb_um' => $request->sb_um,
+                'nama_pasangan' => $request->nama_pasangan,
+                'nik_pasangan' => $request->nik_pasangan,
+                'no_hp_pasangan' => $request->no_hp_pasangan,
+                'pekerjaan_pasangan' => $request->pekerjaan_pasangan,
+                'lama_bekerja' => $request->lama_bekerja,
+                'instansi' => $request->instansi,
+                'alamat_tempat_kerja' => $request->alamat_tempat_kerja,
+                'penghasilan_pokok' => $request->penghasilan_pokok,
+                'penghasilan_lain' => $request->penghasilan_lain,
+                'cicilan_berjalan' => $request->cicilan_berjalan,
+                'sisa_cicilan' => $request->sisa_cicilan,
+                'riwayat_menunggak' => $request->riwayat_menunggak,
+                'lama_bekerja_pasangan' => $request->lama_bekerja_pasangan,
+                'instansi_pasangan' => $request->instansi_pasangan,
+                'alamat_tempat_kerja_pasangan' => $request->alamat_tempat_kerja_pasangan,
+                'penghasilan_pokok_pasangan' => $request->penghasilan_pokok_pasangan,
+                'penghasilan_lain_pasangan' => $request->penghasilan_lain_pasangan,
+                'cicilan_berjalan_pasangan' => $request->cicilan_berjalan_pasangan,
+                'sisa_cicilan_pasangan' => $request->sisa_cicilan_pasangan,
+                'riwayat_menunggak_pasangan' => $request->riwayat_menunggak_pasangan,
+                'sumber_info' => $request->sumber_info,
             ]);
     
             $this->logCreate('SPR', $spr->id);
@@ -374,6 +422,27 @@ class SPRController extends Controller
             'id_rumah' => 'nullable|string|max:100',
             'uang_muka_user' => 'nullable|numeric',
             'sb_um' => 'nullable|numeric',
+            'nama_pasangan' => 'nullable|string|max:255',
+            'nik_pasangan' => 'nullable|string|max:32',
+            'no_hp_pasangan' => 'nullable|string|max:32',
+            'pekerjaan_pasangan' => 'nullable|string|max:255',
+            'lama_bekerja' => 'nullable|integer|min:0|max:60',
+            'instansi' => 'nullable|string|max:255',
+            'alamat_tempat_kerja' => 'nullable|string|max:255',
+            'penghasilan_pokok' => 'nullable|numeric|min:0',
+            'penghasilan_lain' => 'nullable|numeric|min:0',
+            'cicilan_berjalan' => 'nullable|numeric|min:0',
+            'sisa_cicilan' => 'nullable|integer|min:0|max:600',
+            'riwayat_menunggak' => 'nullable|in:Ya,Tidak',
+            'lama_bekerja_pasangan' => 'nullable|integer|min:0|max:60',
+            'instansi_pasangan' => 'nullable|string|max:255',
+            'alamat_tempat_kerja_pasangan' => 'nullable|string|max:255',
+            'penghasilan_pokok_pasangan' => 'nullable|numeric|min:0',
+            'penghasilan_lain_pasangan' => 'nullable|numeric|min:0',
+            'cicilan_berjalan_pasangan' => 'nullable|numeric|min:0',
+            'sisa_cicilan_pasangan' => 'nullable|integer|min:0|max:600',
+            'riwayat_menunggak_pasangan' => 'nullable|in:Ya,Tidak',
+            'sumber_info' => 'nullable|in:Media Sosial,Teman / Keluarga,Brosur,Internet,Lainnya',
         ]);
 
         DB::transaction(function () use ($request, $spr) {
@@ -428,6 +497,27 @@ class SPRController extends Controller
                 'id_rumah' => $request->id_rumah,
                 'uang_muka_user' => $request->uang_muka_user,
                 'sb_um' => $request->sb_um,
+                'nama_pasangan' => $request->nama_pasangan,
+                'nik_pasangan' => $request->nik_pasangan,
+                'no_hp_pasangan' => $request->no_hp_pasangan,
+                'pekerjaan_pasangan' => $request->pekerjaan_pasangan,
+                'lama_bekerja' => $request->lama_bekerja,
+                'instansi' => $request->instansi,
+                'alamat_tempat_kerja' => $request->alamat_tempat_kerja,
+                'penghasilan_pokok' => $request->penghasilan_pokok,
+                'penghasilan_lain' => $request->penghasilan_lain,
+                'cicilan_berjalan' => $request->cicilan_berjalan,
+                'sisa_cicilan' => $request->sisa_cicilan,
+                'riwayat_menunggak' => $request->riwayat_menunggak,
+                'lama_bekerja_pasangan' => $request->lama_bekerja_pasangan,
+                'instansi_pasangan' => $request->instansi_pasangan,
+                'alamat_tempat_kerja_pasangan' => $request->alamat_tempat_kerja_pasangan,
+                'penghasilan_pokok_pasangan' => $request->penghasilan_pokok_pasangan,
+                'penghasilan_lain_pasangan' => $request->penghasilan_lain_pasangan,
+                'cicilan_berjalan_pasangan' => $request->cicilan_berjalan_pasangan,
+                'sisa_cicilan_pasangan' => $request->sisa_cicilan_pasangan,
+                'riwayat_menunggak_pasangan' => $request->riwayat_menunggak_pasangan,
+                'sumber_info' => $request->sumber_info,
             ]);
     
             $this->logEdit('SPR', $spr->id);
@@ -450,38 +540,174 @@ class SPRController extends Controller
     public function cetak($id)
     {
         $spr = SPR::with(['customer.lokasi', 'booking.lokasi'])->findOrFail($id);
-        $namaPerumahan = LokasiKavling::find($spr->id_lokasi)?->nama_kavling
-            ?? $spr->customer?->lokasi?->nama_kavling ?? $spr->booking?->lokasi?->nama_kavling ?? '-';
-        return view('admin.transaksi.spr.cetak', compact('spr', 'namaPerumahan'));
+
+        return view('admin.transaksi.spr.cetak', compact('spr'));
+    }
+
+    /**
+     * Pratinjau SPR sebagai PDF hasil render Word atas file .docx yang sama.
+     * PDF dihasilkan sekali per SPR dan disimpan; file Word template tetap
+     * menjadi sumber kebenaran (proses word() tidak diubah).
+     */
+    public function previewPdf($id)
+    {
+        $spr = SPR::findOrFail($id);
+        $dir = storage_path('app/spr-preview');
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        $pdf = $dir . '/spr-' . $spr->id . '.pdf';
+        $docx = $dir . '/spr-' . $spr->id . '.docx';
+
+        $templatePath = public_path('templates/spr-template.docx');
+        $templateMtime = file_exists($templatePath) ? filemtime($templatePath) : 0;
+        if (! file_exists($pdf) || filemtime($pdf) < max($spr->updated_at?->timestamp ?? 0, $templateMtime)) {
+            $this->renderWordToPdf($spr, $docx, $pdf);
+        }
+
+        return response()->file($pdf, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="SPR-' . $spr->id . '.pdf"',
+        ]);
+    }
+
+    private function renderWordToPdf(SPR $spr, string $docxPath, string $pdfPath): void
+    {
+        // 1) Isi template Word persis seperti download Word.
+        $wordResponse = $this->word(new Request, $spr->id);
+        $filledDocx = $wordResponse->getFile()->getPathname();
+        copy($filledDocx, $docxPath);
+
+        // 2) Konversi ke PDF mengikuti Word yang terpasang (render persis file aslinya).
+        //    Urutan yang terbukti jalan di Word 16.x: satu blok tell, variabel dokumen di
+        //    dalamnya, display alerts none (tanpa dialog), close lewat variabel yang sama.
+        if (PHP_OS_FAMILY === 'Darwin' && is_dir('/Applications/Microsoft Word.app')) {
+            $pdfAsText = str_replace('\\', '\\\\', $pdfPath);
+            $script = tempnam(sys_get_temp_dir(), 'sprword') . '.scpt';
+            file_put_contents($script, <<<APPLESCRIPT
+tell application "Microsoft Word"
+	set display alerts to alerts none
+	open POSIX file "{$docxPath}"
+	delay 1
+	set theDoc to active document
+	save as theDoc file name "{$pdfAsText}" file format format PDF
+	close theDoc saving no
+end tell
+APPLESCRIPT
+            );
+            $cmd = 'osascript ' . escapeshellarg($script) . ' 2>&1';
+            exec($cmd, $out, $code);
+            @unlink($script);
+            if ($code !== 0 || ! file_exists($pdfPath)) {
+                throw new \RuntimeException('Gagal membuat pratinjau PDF dari Word: ' . implode(' ', $out));
+            }
+
+            return;
+        }
+
+        if (PHP_OS_FAMILY === 'Darwin' && file_exists('/Applications/LibreOffice.app/Contents/MacOS/soffice')) {
+            $cmd = '/Applications/LibreOffice.app/Contents/MacOS/soffice --headless --convert-to pdf --outdir '
+                . escapeshellarg(dirname($pdfPath)) . ' ' . escapeshellarg($docxPath) . ' 2>&1';
+            exec($cmd, $out, $code);
+            $generated = dirname($docxPath) . '/' . pathinfo($docxPath, PATHINFO_FILENAME) . '.pdf';
+            if ($code === 0 && file_exists($generated) && $generated !== $pdfPath) {
+                rename($generated, $pdfPath);
+            }
+            if (file_exists($pdfPath)) {
+                return;
+            }
+        }
+
+        $soffice = trim((string) shell_exec('command -v soffice libreoffice 2>/dev/null | head -n 1'));
+        if ($soffice !== '') {
+            $cmd = $soffice . ' --headless --convert-to pdf --outdir '
+                . escapeshellarg(dirname($pdfPath)) . ' ' . escapeshellarg($docxPath) . ' 2>&1';
+            exec($cmd, $out, $code);
+            $generated = dirname($docxPath) . '/' . pathinfo($docxPath, PATHINFO_FILENAME) . '.pdf';
+            if ($code === 0 && file_exists($generated) && $generated !== $pdfPath) {
+                rename($generated, $pdfPath);
+            }
+            if (file_exists($pdfPath)) {
+                return;
+            }
+        }
+
+        throw new \RuntimeException('Tidak ada converter Word/LibreOffice untuk pratinjau PDF di server ini. Silakan pakai tombol Unduh Word.');
     }
 
 
-    public function word($id)
+    public function word(Request $request, $id)
     {
         $spr = SPR::with(['customer.lokasi', 'booking.lokasi'])->findOrFail($id);
         $tanggal = ($spr->created_at ?? now())->locale('id');
-        $bulan = [1 => 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-        $template = new TemplateProcessor(resource_path('documents/spr-template.docx'));
+        $bulan = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
+        $template = new TemplateProcessor(public_path('templates/spr-template.docx'));
+
+        $customer = $spr->customer;
+        $booking = $spr->booking;
+        $namaPasangan = $spr->nama_pasangan ?: ($customer?->nama_p ?? $booking?->nama_p ?? '');
+        $nikPasangan = $spr->nik_pasangan ?: ($customer?->nik_p ?? $booking?->nik_p ?? '');
+        $pekerjaanPasangan = $spr->pekerjaan_pasangan ?: '';
+        $uang = fn ($v) => $v === null || $v === '' ? '' : number_format((int) $v, 0, ',', '.');
+        // Placeholder checkbox di template menempati spasi di dalam "[ ]", jadi isinya hanya "x" atau kosong.
+        $check = fn (bool $on) => $on ? 'x' : '';
+        $sumber = (string) ($spr->sumber_info ?? '');
+
         $values = [
-            'no_spr' => $spr->no_spr ?: '...../SPR-GAR3/' . $bulan[$tanggal->month] . '/' . $tanggal->year,
-            'nama' => $spr->nama, 'alamat' => $spr->alamat, 'no_telp' => $spr->no_telp,
+            'no_spr' => $spr->no_spr ?: '...../SPR/' . $bulan[$tanggal->month] . '/' . $tanggal->year,
+            'tanggal' => $tanggal->translatedFormat('j F Y'),
+            'nama' => $spr->nama, 'nik' => $spr->nik ?? '', 'no_telp' => $spr->no_telp,
+            'pekerjaan' => $spr->pekerjaan ?? '', 'alamat' => $spr->alamat,
+            'nama_pasangan' => $namaPasangan, 'nik_pasangan' => $nikPasangan,
+            'no_hp_pasangan' => $spr->no_hp_pasangan ?? '', 'pekerjaan_pasangan' => $pekerjaanPasangan,
             'perumahan' => LokasiKavling::find($spr->id_lokasi)?->nama_kavling
                 ?? $spr->customer?->lokasi?->nama_kavling ?? $spr->booking?->lokasi?->nama_kavling ?? '-',
-            'type_luas_tanah' => $spr->type_luas_tanah ?: $spr->luas_bangunan . ' / ' . $spr->luas_tanah . ' M²',
-            'blok_no' => trim($spr->blok . ' / ' . $spr->no, ' /'),
-            'tahun_pembangunan' => $spr->tahun_pembangunan ?: $tanggal->year,
-            'id_rumah' => $spr->id_rumah ?: '-',
-            'harga_jual' => \App\Support\SprMoney::format($spr->harga_jual),
-            'uang_muka_user' => \App\Support\SprMoney::format($spr->uang_muka_user ?? $spr->nominal_dp),
-            'sb_um' => \App\Support\SprMoney::format($spr->sb_um),
-            'plafon' => \App\Support\SprMoney::format($spr->asumsi_plafon_kpr),
-            'tanggal' => 'Kendari, ' . $tanggal->isoFormat('D MMMM Y'),
-            'nama_ttd' => strtoupper($spr->nama),
+            'tipe_rumah' => $spr->type_luas_tanah
+                ? explode('/', $spr->type_luas_tanah)[0] ?? $spr->type_luas_tanah
+                : (string) ($spr->luas_bangunan ?? ''),
+            'blok' => $spr->blok ?? '', 'no' => $spr->no ?? '',
+            'lb' => $spr->luas_bangunan !== null && $spr->luas_bangunan !== '' ? (string) $spr->luas_bangunan : '',
+            'lt' => $spr->luas_tanah !== null && $spr->luas_tanah !== '' ? (string) $spr->luas_tanah : '',
+            'harga_jual' => $uang($spr->harga_jual),
+            'uang_muka' => $uang($spr->uang_muka_user ?? $spr->nominal_dp),
+            'sbum' => $uang($spr->sb_um),
+            'plafon' => $uang($spr->asumsi_plafon_kpr),
+            'lama_bekerja' => $spr->lama_bekerja !== null && $spr->lama_bekerja !== '' ? (string) $spr->lama_bekerja : '',
+            'instansi' => $spr->instansi ?? '',
+            'alamat_tempat_kerja' => $spr->alamat_tempat_kerja ?? '',
+            'penghasilan_pokok' => $uang($spr->penghasilan_pokok),
+            'penghasilan_lain' => $uang($spr->penghasilan_lain),
+            'cicilan_berjalan' => $uang($spr->cicilan_berjalan),
+            'sisa_cicilan' => $spr->sisa_cicilan !== null && $spr->sisa_cicilan !== '' ? (string) $spr->sisa_cicilan : '',
+            'riwayat_menunggak_ya' => $check($spr->riwayat_menunggak === 'Ya'),
+            'riwayat_menunggak_tidak' => $check($spr->riwayat_menunggak === 'Tidak'),
+            'lama_bekerja_pasangan' => $spr->lama_bekerja_pasangan !== null && $spr->lama_bekerja_pasangan !== '' ? (string) $spr->lama_bekerja_pasangan : '',
+            'instansi_pasangan' => $spr->instansi_pasangan ?? '',
+            'alamat_tempat_kerja_pasangan' => $spr->alamat_tempat_kerja_pasangan ?? '',
+            'penghasilan_pokok_pasangan' => $uang($spr->penghasilan_pokok_pasangan),
+            'penghasilan_lain_pasangan' => $uang($spr->penghasilan_lain_pasangan),
+            'cicilan_berjalan_pasangan' => $uang($spr->cicilan_berjalan_pasangan),
+            'sisa_cicilan_pasangan' => $spr->sisa_cicilan_pasangan !== null && $spr->sisa_cicilan_pasangan !== '' ? (string) $spr->sisa_cicilan_pasangan : '',
+            'riwayat_menunggak_pasangan_ya' => $check($spr->riwayat_menunggak_pasangan === 'Ya'),
+            'riwayat_menunggak_pasangan_tidak' => $check($spr->riwayat_menunggak_pasangan === 'Tidak'),
+            'sumber_info_media_sosial' => $check($sumber === 'Media Sosial'),
+            'sumber_info_teman' => $check($sumber === 'Teman / Keluarga'),
+            'sumber_info_brosur' => $check($sumber === 'Brosur'),
+            'sumber_info_internet' => $check($sumber === 'Internet'),
+            'sumber_info_lainnya' => $check($sumber === 'Lainnya'),
+            'nama_ttd' => strtoupper(trim((string) $spr->nama)),
+            'nama_pasangan_ttd' => strtoupper(trim((string) $namaPasangan)),
         ];
         foreach ($values as $key => $value) {
             $template->setValue($key, htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8'));
         }
         $path = $template->save();
+        if ($request->boolean('inline')) {
+            return response()->file($path, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            ])->deleteFileAfterSend(true);
+        }
+
         return response()->download($path, 'SPR-' . $spr->id . '.docx')->deleteFileAfterSend(true);
     }
 

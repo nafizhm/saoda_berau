@@ -422,15 +422,11 @@
 
 @section('content')
     <div class="booking-container">
-        @php
-            $logo = \App\Models\PengaturanMedia::where('jenis_data', 'Logo Login')->where('stt_aktif', 1)->first();
-        @endphp
-
         <section class="content">
             <div class="booking-card">
                 <div class="booking-header">
                     <div class="booking-logo">
-                        <img src="{{ asset('config_media/' . ($logo->nama_file ?? 'default.png')) }}" alt="Logo Login">
+                        <img src="{{ $logoPath }}" alt="Logo">
                     </div>
                     <h4 class="fw-bold">Form Data Customer (Booking)</h4>
                      <div class="mt-2 text-center">

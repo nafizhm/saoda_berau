@@ -455,7 +455,7 @@ class CustomerController extends Controller
         $pdf->SetTitle('Data Customer');
         $pdf->AddPage();
 
-        $logoPath = public_path('assets/img/header.png');
+        $logoPath = public_path('assets/img/logo.png');
         if (file_exists($logoPath)) {
             $pdf->Image($logoPath, 20, 5, 30);
         }

@@ -26,7 +26,9 @@
         <li class="nav-item" role="separator" style="border-top: 1px solid rgba(255,255,255,.2); margin: 9px 12px;"></li>
     @endif
     <li class="nav-item {{ $children->isNotEmpty() && $isActive ? 'menu-open' : '' }}">
-        <a href="{{ $children->isNotEmpty() ? '#' : route($item->route_name) }}" class="nav-link {{ $isActive ? 'active' : '' }}" style="padding-left: {{ 16 + $depth * 16 }}px;">
+        {{-- Di sidebar lengkap, item beranak yang punya route tetap menaut ke rutenya;
+             grup tanpa route tetap "#" agar bisa dibuka treeview-nya. --}}
+        <a href="{{ $hasRoute ? route($item->route_name) : '#' }}" class="nav-link {{ $isActive ? 'active' : '' }}" style="padding-left: {{ 16 + $depth * 16 }}px;">
             <i class="nav-icon fas {{ $item->icon ?: 'fa-circle' }}" aria-hidden="true"></i>
             <p>{{ $label }} @if ($children->isNotEmpty())<i class="right fas fa-angle-left" aria-hidden="true"></i>@endif</p>
         </a>

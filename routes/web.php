@@ -267,6 +267,7 @@ Route::middleware(['auth'])->group(function () {
 
         Route::resource('spr', SPRController::class);
         Route::get('spr/{id}/cetak', [SPRController::class, 'cetak'])->name('spr.cetak');
+        Route::get('spr/{id}/preview-pdf', [SPRController::class, 'previewPdf'])->name('spr.preview-pdf');
         Route::get('spr/{id}/word', [SPRController::class, 'word'])->name('spr.word');
         Route::get('spr/get-customer-detail/{id}', [SPRController::class, 'getCustomerDetail'])->name('spr.get-customer-detail');
     });

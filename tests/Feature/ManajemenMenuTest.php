@@ -96,16 +96,18 @@ class ManajemenMenuTest extends TestCase
         DB::table('bank_kpr')->insert([['id' => 1], ['id' => 2]]);
         $this->get(route('modul.master-data'))->assertRedirect(route('master-data-dashboard.index'))
             ->assertSessionHas('active_module', 'master_data');
+        // Sidebar lengkap menampilkan semua menu berizin sekaligus (lintas modul),
+        // jadi menu Pengaturan ikut terlihat di sini; menu tanpa hak akses tetap tidak tampil.
         $this->get(route('master-data-dashboard.index'))->assertOk()
             ->assertSee('Dashboard Master Data')
             ->assertViewHas('statistics', fn ($statistics) => $statistics->count() === 1 && $statistics->first()['count'] === 2)
             ->assertSessionHas('active_module', 'master_data')
             ->assertSee('href="'.route('bank-kpr.index').'"', false)
-            ->assertDontSee('href="'.route('manajemen-menu.index').'"', false)
+            ->assertSee('href="'.route('manajemen-menu.index').'"', false)
             ->assertDontSee('href="'.route('notaris.index').'"', false);
         $this->get(route('modul.pengaturan'))->assertOk()
             ->assertSee('href="'.route('manajemen-menu.index').'"', false)
-            ->assertDontSee('href="'.route('bank-kpr.index').'"', false);
+            ->assertSee('href="'.route('bank-kpr.index').'"', false);
         DB::table('menu')->insert([
             ['id' => 6, 'title' => 'Pemasukan', 'route_name' => 'pemasukan.index', 'id_parent' => 0, 'kategori' => 'keuangan'],
             ['id' => 7, 'title' => 'Pengeluaran', 'route_name' => 'pengeluaran.index', 'id_parent' => 0, 'kategori' => 'keuangan'],
@@ -118,12 +120,12 @@ class ManajemenMenuTest extends TestCase
             ->assertSessionHas('active_module', 'keuangan')
             ->assertSee('href="'.route('pemasukan.index').'"', false)
             ->assertDontSee('href="'.route('pengeluaran.index').'"', false)
-            ->assertDontSee('href="'.route('bank-kpr.index').'"', false)
-            ->assertDontSee('href="'.route('manajemen-menu.index').'"', false);
+            ->assertSee('href="'.route('bank-kpr.index').'"', false)
+            ->assertSee('href="'.route('manajemen-menu.index').'"', false);
         $this->get(route('modul.master-data'))->assertRedirect(route('master-data-dashboard.index'));
         $this->get(route('master-data-dashboard.index'))->assertOk()
             ->assertSee('href="'.route('bank-kpr.index').'"', false)
-            ->assertDontSee('href="'.route('pemasukan.index').'"', false);
+            ->assertSee('href="'.route('pemasukan.index').'"', false);
         DB::table('menu')->insert([
             ['id' => 8, 'title' => 'Pelanggan', 'route_name' => 'customer.index', 'id_parent' => 0, 'kategori' => 'penjualan'],
             ['id' => 9, 'title' => 'Pembayaran', 'route_name' => 'pembayaran.index', 'id_parent' => 0, 'kategori' => 'penjualan'],
@@ -140,7 +142,7 @@ class ManajemenMenuTest extends TestCase
             ->assertSessionHas('active_module', 'legalitas')
             ->assertSee('href="'.route('listrik-air.index').'"', false)
             ->assertDontSee('href="'.route('bphtb-ssp.index').'"', false)
-            ->assertDontSee('href="'.route('customer.index').'"', false);
+            ->assertSee('href="'.route('customer.index').'"', false);
         $this->get(route('modul.penjualan'))->assertRedirect(route('beranda.index'))
             ->assertSessionHas('active_module', 'penjualan');
         DB::table('menu')->insert(['id' => 12, 'title' => 'Laporan', 'route_name' => 'laporan.index', 'id_parent' => 0, 'kategori' => 'laporan']);
@@ -150,7 +152,7 @@ class ManajemenMenuTest extends TestCase
         DB::table('hak_akses')->insert(['id_user' => 1, 'id_menu' => 12]);
         $this->get(route('modul.laporan'))->assertOk()
             ->assertSee('href="'.route('laporan.index').'"', false)
-            ->assertDontSee('href="'.route('customer.index').'"', false);
+            ->assertSee('href="'.route('customer.index').'"', false);
         $this->get(route('modul.penjualan'))->assertRedirect(route('beranda.index'))
             ->assertSessionHas('active_module', 'penjualan');
         $this->get(route('modul.index'))->assertOk()->assertSessionMissing('active_module');

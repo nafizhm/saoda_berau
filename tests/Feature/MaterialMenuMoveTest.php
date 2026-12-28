@@ -21,9 +21,11 @@ class MaterialMenuMoveTest extends MaterialTestCase
             $this->assertDatabaseHas('menu', ['route_name' => $route, 'kategori' => 'laporan']);
             $this->get(route($route))->assertOk()->assertSessionHas('active_module', 'laporan');
         }
+        // Sidebar lengkap menampilkan semua menu yang diizinkan sekaligus,
+        // jadi menu tujuan tetap terlihat dari halaman modul asal.
         $this->get(route('pengajuan-barang.index'))->assertOk()
-            ->assertDontSee('href="'.route('tukang.index').'"', false)
-            ->assertDontSee('href="'.route('stok-barang.index').'"', false);
+            ->assertSee('href="'.route('tukang.index').'"', false)
+            ->assertSee('href="'.route('stok-barang.index').'"', false);
         $this->getJson(route('laporan.get-units', ['id_lokasi' => 10]))->assertOk()->assertSessionHas('active_module', 'laporan');
         $this->assertSame($permissions, DB::table('hak_akses')->orderBy('id')->get()->toJson());
         DB::table('hak_akses')->update(['lihat' => 0]);

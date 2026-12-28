@@ -1,9 +1,5 @@
 @extends('admin.layout_admin')
 @section('content')
-    @php
-        $logo = \App\Models\PengaturanMedia::where('jenis_data', 'logo website')->first();
-    @endphp
-
     <div class="content-wrapper">
         <div class="content-header">
             <div class="container-fluid">
@@ -89,7 +85,7 @@
                             <div class="widget-user-header bg-lightblue">
                                 <div class="widget-user-image">
                                     <img class="mt-3" style="max-width: 70px; height: auto;"
-                                        src="{{ asset('config_media/' . ($logo->nama_file ?? 'default.png')) }}"
+                                        src="{{ $logoPath }}"
                                         alt="User Avatar">
                                 </div>
                                 <!-- /.widget-user-image -->
@@ -175,7 +171,7 @@
                             <div class="widget-user-header bg-maroon">
                                 <div class="widget-user-image">
                                     <img class="mt-3" style="max-width: 70px; height: auto;"
-                                        src="{{ asset('config_media/' . ($logo->nama_file ?? 'default.png')) }}"
+                                        src="{{ $logoPath }}"
                                         alt="User Avatar">
                                 </div>
                                 <!-- /.widget-user-image -->
@@ -222,7 +218,7 @@
                             <div class="widget-user-header bg-indigo">
                                 <div class="widget-user-image">
                                     <img class="mt-3" style="max-width: 70px; height: auto;"
-                                        src="{{ asset('config_media/' . ($logo->nama_file ?? 'default.png')) }}"
+                                        src="{{ $logoPath }}"
                                         alt="User Avatar">
                                 </div>
                                 <!-- /.widget-user-image -->
@@ -269,7 +265,7 @@
                             <div class="widget-user-header bg-teal">
                                 <div class="widget-user-image">
                                     <img class="mt-3" style="max-width: 70px; height: auto;"
-                                        src="{{ asset('config_media/' . ($logo->nama_file ?? 'default.png')) }}"
+                                        src="{{ $logoPath }}"
                                         alt="User Avatar">
                                 </div>
                                 <!-- /.widget-user-image -->
