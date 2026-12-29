@@ -13,11 +13,10 @@ use Illuminate\Validation\ValidationException;
 class ManajemenMenuController extends Controller
 {
     public const CATEGORIES = [
-        'penjualan' => 'Penjualan', 'keuangan' => 'Keuangan', 'proyek' => 'Proyek',
+        'penjualan' => 'Penjualan', 'keuangan' => 'Keuangan',
         'master_data' => 'Master Data', 'pengaturan' => 'Pengaturan',
         'legalitas' => 'Legalitas',
         'laporan' => 'Laporan',
-        'material' => 'Material',
     ];
 
     private function access(string $permission): void

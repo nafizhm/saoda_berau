@@ -304,7 +304,7 @@
                             use Illuminate\Support\Facades\Route as RouteFacade;
                             $allowedMenuIds = \App\Models\HakAkses::where('id_user', auth()->id())
                                 ->where('lihat', 1)->pluck('id_menu');
-                            $navigationMenus = in_array(session('active_module'), ['pengaturan', 'master_data', 'keuangan', 'penjualan', 'legalitas', 'laporan', 'material', 'proyek'], true)
+                            $navigationMenus = in_array(session('active_module'), ['pengaturan', 'master_data', 'keuangan', 'penjualan', 'legalitas', 'laporan'], true)
                                 ? \App\Models\Menu::whereIn('id', $allowedMenuIds)->where('kategori', session('active_module'))
                                     ->orderBy('urutan')->orderBy('id')->get()
                                 : collect();

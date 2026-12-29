@@ -2,10 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Menu;
 use Illuminate\Http\Request;
 
 class ModulController extends Controller
 {
+    private function ensureModuleAccess(string $category): void
+    {
+        abort_unless(Menu::query()->join('hak_akses', 'hak_akses.id_menu', '=', 'menu.id')
+            ->where('menu.kategori', $category)
+            ->where('hak_akses.id_user', auth()->id())->where('hak_akses.lihat', 1)
+            ->exists(), 403);
+    }
+
     public function index(Request $request)
     {
         $request->session()->forget('active_module');
@@ -15,6 +24,7 @@ class ModulController extends Controller
 
     public function pengaturan(Request $request)
     {
+        $this->ensureModuleAccess('pengaturan');
         $request->session()->put('active_module', 'pengaturan');
 
         return view('admin.pengaturan.dashboard');
@@ -22,6 +32,7 @@ class ModulController extends Controller
 
     public function masterData(Request $request)
     {
+        $this->ensureModuleAccess('master_data');
         $request->session()->put('active_module', 'master_data');
 
         return redirect()->route('master-data-dashboard.index');
@@ -29,6 +40,7 @@ class ModulController extends Controller
 
     public function keuangan(Request $request)
     {
+        $this->ensureModuleAccess('keuangan');
         $request->session()->put('active_module', 'keuangan');
 
         return redirect()->route('keuangan-dashboard.index');
@@ -36,6 +48,7 @@ class ModulController extends Controller
 
     public function penjualan(Request $request)
     {
+        $this->ensureModuleAccess('penjualan');
         $request->session()->put('active_module', 'penjualan');
 
         return redirect()->route('beranda.index');
@@ -43,39 +56,15 @@ class ModulController extends Controller
 
     public function legalitas(Request $request)
     {
+        $this->ensureModuleAccess('legalitas');
         $request->session()->put('active_module', 'legalitas');
 
         return view('admin.modul.dashboard', ['title' => 'Modul Legalitas']);
     }
 
-    public function material(Request $request)
-    {
-        $request->session()->put('active_module', 'material');
-
-        $menu = \App\Models\Menu::where('kategori', 'material')
-            ->whereIn('id', \App\Models\HakAkses::where('id_user', auth()->id())->where('lihat', 1)->pluck('id_menu'))
-            ->orderBy('urutan')->orderBy('id')->get()
-            ->first(fn ($item) => \Illuminate\Support\Facades\Route::has($item->route_name));
-
-        abort_unless($menu, 403, 'Anda belum memiliki akses modul Material.');
-
-        return redirect()->route($menu->route_name);
-    }
-
-    public function proyek(Request $request)
-    {
-        $request->session()->put('active_module', 'proyek');
-        $menu = \App\Models\Menu::where('kategori', 'proyek')
-            ->whereIn('id', \App\Models\HakAkses::where('id_user', auth()->id())->where('lihat', 1)->pluck('id_menu'))
-            ->orderBy('urutan')->orderBy('id')->get()
-            ->first(fn ($item) => \Illuminate\Support\Facades\Route::has($item->route_name));
-        abort_unless($menu, 403, 'Anda belum memiliki akses modul Proyek.');
-
-        return redirect()->route($menu->route_name);
-    }
-
     public function laporan(Request $request)
     {
+        $this->ensureModuleAccess('laporan');
         $request->session()->put('active_module', 'laporan');
 
         return view('admin.modul.dashboard', ['title' => 'Modul Laporan']);

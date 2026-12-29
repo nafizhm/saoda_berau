@@ -8,6 +8,7 @@ use App\Models\BankKPR;
 use App\Models\Customer;
 use App\Models\PembelianCancel;
 use App\Models\Pengeluaran;
+use App\Rules\CustomerBelumAkad;
 use App\Traits\LogAktivitasTrait;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -71,7 +72,7 @@ class PembelianCancelController extends Controller
         }
 
         $customers = Customer::select(['id', 'nama_lengkap'])
-            ->whereIn('id_status_progres', [2, 4, 7])->where('stt_arsip', 0)
+            ->eligibleForPreAkadTransaction()
             ->get();
 
         $tanggalSekarang = Carbon::now('Asia/Jakarta')->format('Y-m-d');
@@ -86,7 +87,7 @@ class PembelianCancelController extends Controller
     {
         $request->validate([
             'tgl_batal'        => 'required',
-            'id_customer'      => 'required',
+            'id_customer'      => ['required', 'integer', new CustomerBelumAkad],
             'keterangan_batal' => 'required',
             'biaya_admin'      => 'required',
             'jumlah_bayar'     => 'required',

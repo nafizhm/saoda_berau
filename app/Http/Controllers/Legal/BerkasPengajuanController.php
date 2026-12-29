@@ -25,21 +25,31 @@ class BerkasPengajuanController extends Controller
 
         if ($request->ajax()) {
             $request->validate(['id_lokasi' => 'nullable|integer|exists:lokasi_kavling,id']);
-            $data = PersyaratanLegal::with('customer')->orderBy('id', 'desc')
-                ->when($request->filled('id_lokasi'), fn ($query) => $query->whereHas('customer', fn ($customer) => $customer->where('id_lokasi', $request->id_lokasi)));
+            $data = PersyaratanLegal::with(['customer.lokasi', 'customer.kavling.lokasi'])->orderBy('id', 'desc')
+                ->when($request->filled('id_lokasi'), fn ($query) => $query->whereHas('customer', fn ($customer) => $customer
+                    ->whereHas('kavling', fn ($kavling) => $kavling->where('id_lokasi', $request->id_lokasi))
+                    ->orWhere(fn ($withoutUnit) => $withoutUnit->whereDoesntHave('kavling')->where('id_lokasi', $request->id_lokasi))));
 
             $table = DataTables::of($data)
                 ->addIndexColumn()
                 ->addColumn('nama_customer', function ($row) {
                     return $row->customer?->nama_lengkap ?? '';
+                })
+                ->addColumn('nama_perumahan', function ($row) {
+                    return $row->customer?->kavling?->lokasi?->nama_kavling
+                        ?? $row->customer?->lokasi?->nama_kavling
+                        ?? '-';
+                })
+                ->addColumn('blok_unit', function ($row) {
+                    return $row->customer?->kavling?->kode_kavling ?? '-';
                 });
 
             foreach ($jenisBerkas as $jenis) {
                 $table->addColumn('berkas_' . $jenis->id, function ($row) use ($jenis) {
-                    $status = !empty(($row->file_jenis_berkas ?? [])[$jenis->id]) ? 1 : (int) (($row->status_jenis_berkas ?? [])[$jenis->id] ?? 0);
+                    $status = $row->hasCompletedDocument($jenis->id) ? 1 : 0;
                     $filename = ($row->file_jenis_berkas ?? [])[$jenis->id] ?? null;
                     if ($filename) {
-                        return '<button type="button" class="btn btn-link p-0 legal-preview" data-url="' . e(asset('assets/legal/pengajuan_berkas/berkas/' . $filename)) . '" data-title="' . e($jenis->nama) . '" aria-label="Lihat ' . e($jenis->nama) . '"><i class="fas fa-check-circle text-success"></i></button>';
+                        return '<button type="button" class="btn btn-link p-0 legal-preview" data-url="' . e(asset('assets/legal/pengajuan_berkas/berkas/' . $filename)) . '" data-title="' . e($jenis->nama) . '" aria-label="Lihat ' . e($jenis->nama) . '"><i class="fas fa-check-circle text-primary"></i></button>';
                     }
                     return $status === 1
                         ? '<i class="fas fa-check-circle text-success"></i>'
@@ -52,26 +62,27 @@ class BerkasPengajuanController extends Controller
                     $status = $row->tanggal_penyerahan
                         ? '<span class="badge badge-success">Dikirim ke Bank</span><small class="d-block mt-1">' . e(\Carbon\Carbon::parse($row->tanggal_penyerahan)->format('d/m/Y')) . '<br>' . e($row->petugas_penerima) . '</small>'
                         : '<span class="badge badge-secondary">Belum Masuk Bank</span>';
-                    if ($row->bukti_tanda_terima) {
-                        $status .= '<div class="mt-2"><button type="button" class="btn btn-info btn-xs legal-preview" data-url="'
-                            . e(route('pengajuan-berkas.tanda-terima', $row->id)) . '" data-pdf="'
-                            . (strtolower(pathinfo($row->bukti_tanda_terima, PATHINFO_EXTENSION)) === 'pdf' ? '1' : '0')
-                            . '" data-title="Bukti Tanda Terima - ' . e($row->customer?->nama_lengkap ?? '') . '"><i class="fas fa-paperclip"></i> Tanda Terima</button></div>';
-                    }
                     return $status;
                 })
                 ->addColumn('action', function ($row) use ($permissions): string {
                     $editUrl = route('pengajuan-berkas.edit', $row->id);
                     $hasCust = $row->customer ? true : false;
 
-                    $btn = '<div class="d-flex justify-content-center">';
+                    $btn = '<div class="d-flex justify-content-center align-items-center">';
                     if ($permissions['edit']) {
-                        $btn .= '<button class="btn btn-primary btn-xs edit-button ' . ($hasCust ? '' : 'disabled') . '" data-id="' . e($row->id) . '" data-url="' . e($editUrl) . '">Edit</button>';
-                        $btn .= '<button type="button" class="btn btn-success btn-xs ml-1 bank-handover" ' . ($hasCust ? '' : 'disabled') . ' data-url="' . e(route('pengajuan-berkas.kirim-bank', $row->id)) . '" data-date="' . e($row->tanggal_penyerahan) . '" data-officer="' . e($row->petugas_penerima) . '" data-bank="' . e($row->id_bank_kpr) . '" data-notes="' . e($row->catatan_bank) . '" title="Catat penyerahan berkas ke bank">Kirim ke Bank</button>';
+                        $btn .= '<button type="button" class="btn btn-primary btn-xs edit-button" ' . ($hasCust ? '' : 'disabled') . ' data-toggle="tooltip" title="Edit berkas" aria-label="Edit berkas" data-id="' . e($row->id) . '" data-url="' . e($editUrl) . '"><i class="fas fa-edit"></i></button>';
+                        $btn .= '<button type="button" class="btn btn-success btn-xs ml-1 bank-handover" ' . ($hasCust ? '' : 'disabled') . ' data-toggle="tooltip" title="Kirim ke Bank" aria-label="Kirim ke Bank" data-url="' . e(route('pengajuan-berkas.kirim-bank', $row->id)) . '" data-date="' . e($row->tanggal_penyerahan) . '" data-officer="' . e($row->petugas_penerima) . '" data-bank="' . e($row->id_bank_kpr) . '" data-notes="' . e($row->catatan_bank) . '"><i class="fas fa-university"></i></button>';
 
                     }
 
-                    $btn .= '<button type="button" class="btn btn-secondary btn-xs ml-1 legal-print" data-url="' . e(route('pengajuan-berkas.edit', $row->id)) . '" data-print-url="' . e(route('pengajuan-berkas.pdf', $row->id)) . '"><i class="fas fa-print"></i> Cetak</button></div>';
+                    if ($row->bukti_tanda_terima) {
+                        $btn .= '<button type="button" class="btn btn-info btn-xs ml-1 legal-preview" data-toggle="tooltip" title="Lihat tanda terima" aria-label="Lihat tanda terima" data-url="'
+                            . e(route('pengajuan-berkas.tanda-terima', $row->id)) . '" data-pdf="'
+                            . (strtolower(pathinfo($row->bukti_tanda_terima, PATHINFO_EXTENSION)) === 'pdf' ? '1' : '0')
+                            . '" data-title="Bukti Tanda Terima - ' . e($row->customer?->nama_lengkap ?? '') . '"><i class="fas fa-paperclip"></i></button>';
+                    }
+
+                    $btn .= '<button type="button" class="btn btn-secondary btn-xs ml-1 legal-print" data-toggle="tooltip" title="Cetak berkas" aria-label="Cetak berkas" data-url="' . e(route('pengajuan-berkas.edit', $row->id)) . '" data-print-url="' . e(route('pengajuan-berkas.pdf', $row->id)) . '"><i class="fas fa-print"></i></button></div>';
                     return $btn;
                 })
                 ->rawColumns(array_merge(['action', 'status_pengiriman'], $jenisBerkas->map(fn ($jenis) => 'berkas_' . $jenis->id)->all()))

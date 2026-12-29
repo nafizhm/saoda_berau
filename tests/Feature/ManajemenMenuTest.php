@@ -58,7 +58,7 @@ class ManajemenMenuTest extends TestCase
 
     public function test_rejects_unknown_parent_and_category(): void
     {
-        $this->put(route('manajemen-menu.update'), ['menus' => [3 => ['id_parent' => 999, 'urutan' => 1, 'kategori' => 'proyek']]])->assertSessionHasErrors('menus');
+        $this->put(route('manajemen-menu.update'), ['menus' => [3 => ['id_parent' => 999, 'urutan' => 1, 'kategori' => 'penjualan']]])->assertSessionHasErrors('menus');
         $this->put(route('manajemen-menu.update'), ['menus' => [3 => ['id_parent' => 0, 'urutan' => 1, 'kategori' => 'invalid']]])->assertSessionHasErrors('menus.3.kategori');
     }
 
@@ -144,9 +144,7 @@ class ManajemenMenuTest extends TestCase
         $this->get(route('modul.penjualan'))->assertRedirect(route('beranda.index'))
             ->assertSessionHas('active_module', 'penjualan');
         DB::table('menu')->insert(['id' => 12, 'title' => 'Laporan', 'route_name' => 'laporan.index', 'id_parent' => 0, 'kategori' => 'laporan']);
-        $this->get(route('modul.laporan'))->assertOk()
-            ->assertSessionHas('active_module', 'laporan')
-            ->assertDontSee('href="'.route('laporan.index').'"', false);
+        $this->get(route('modul.laporan'))->assertForbidden();
         DB::table('hak_akses')->insert(['id_user' => 1, 'id_menu' => 12]);
         $this->get(route('modul.laporan'))->assertOk()
             ->assertSee('href="'.route('laporan.index').'"', false)

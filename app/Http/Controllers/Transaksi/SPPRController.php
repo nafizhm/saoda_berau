@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Transaksi;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Pengaturan\HakAksesController;
 use App\Models\Customer;
+use App\Models\JenisBerkas;
 use App\Models\MarketingOffline;
 use App\Models\LokasiKavling;
 use App\Models\SPPR;
@@ -26,7 +27,8 @@ class SPPRController extends Controller
         $permissions = HakAksesController::getUserPermissions();
 
         if ($request->ajax()) {
-            $data = SPPR::with(['customer.lokasi', 'booking.lokasi', 'marketing', 'pemberkasan'])->orderBy('id', 'desc');
+            $documentTypeIds = JenisBerkas::where('aktif', 1)->pluck('id');
+            $data = SPPR::with(['customer.lokasi', 'customer.progres', 'customer.bast', 'booking.lokasi', 'marketing', 'pemberkasan'])->orderBy('id', 'desc');
 
             return DataTables::of($data)
                 ->addIndexColumn()
@@ -38,9 +40,42 @@ class SPPRController extends Controller
                     $unit = trim(($row->blok ?? '').' - '.($row->no ?? ''), ' -');
                     return implode(' · ', array_filter([$location, $unit])) ?: '-';
                 })
-                ->addColumn('status_spr', fn ($row) => $row->pemberkasan?->tanggal_penyerahan ? 'Proses Bank' : 'Pemberkasan')
+                ->addColumn('status_spr', function ($row) {
+                    $stage = strtolower($row->customer?->progres?->stage_key ?? '');
+                    if ($row->customer?->bast || $stage === 'bast') {
+                        $status = 'Serah Terima Unit';
+                        $color = '#8b5cf6';
+                        $textColor = '#ffffff';
+                    } elseif ($stage === 'akad') {
+                        $status = 'Akad Kredit';
+                        $color = '#ff0000';
+                        $textColor = '#ffffff';
+                    } elseif ($stage === 'sp3k') {
+                        $status = 'SP3K';
+                        $color = '#008000';
+                        $textColor = '#ffffff';
+                    } elseif ($stage === 'bank' || $row->pemberkasan?->tanggal_penyerahan) {
+                        $status = 'Proses Bank';
+                        $color = '#ff8000';
+                        $textColor = '#212529';
+                    } else {
+                        $status = 'Pemberkasan';
+                        $color = '#38bdf8';
+                        $textColor = '#212529';
+                    }
+
+                    return '<span class="badge" style="background-color: '.$color.'; color: '.$textColor.'">'.e($status).'</span>';
+                })
                 ->addColumn('um_persen', fn ($row) => '—')
-                ->addColumn('dok_persen', fn ($row) => '—')
+                ->addColumn('dok_persen', function ($row) use ($documentTypeIds) {
+                    if ($documentTypeIds->isEmpty() || ! $row->pemberkasan) {
+                        return '0%';
+                    }
+
+                    $completed = $documentTypeIds->filter(fn ($id) => $row->pemberkasan->hasCompletedDocument($id))->count();
+
+                    return round($completed / $documentTypeIds->count() * 100).'%';
+                })
                 ->addColumn('pem_persen', fn ($row) => '—')
                 ->addColumn('marketing_nama', fn ($row) => $row->marketing?->nama_marketing ?? '-')
                 ->addColumn('total_format', function ($row) {
@@ -68,7 +103,7 @@ class SPPRController extends Controller
                     $btn .= '</div>';
                     return $btn;
                 })
-                ->rawColumns(['action'])
+                ->rawColumns(['status_spr', 'action'])
                 ->make(true);
         }
 
@@ -183,8 +218,8 @@ class SPPRController extends Controller
             'luas_tanah' => 'required|numeric',
             'blok' => 'required',
             'no' => 'required',
-            'harga_jual' => 'required|numeric',
-            'asumsi_plafon_kpr' => 'required|numeric',
+            'harga_jual' => 'required|integer|min:0',
+            'asumsi_plafon_kpr' => 'required|integer|min:0',
             'biaya_surat_surat' => 'required|numeric',
             'peningkatan_mutu' => 'required|numeric',
             'biaya_kelebihan_tanah' => 'nullable|numeric',
@@ -217,8 +252,8 @@ class SPPRController extends Controller
             'id_lokasi' => 'nullable|integer|exists:lokasi_kavling,id',
             'tahun_pembangunan' => 'nullable|integer|min:1900|max:2200',
             'id_rumah' => 'nullable|string|max:100',
-            'uang_muka_user' => 'nullable|numeric',
-            'sb_um' => 'nullable|numeric',
+            'uang_muka_user' => 'nullable|integer|min:0',
+            'sb_um' => 'nullable|integer|min:0',
         ], [
             'id_customer.required' => 'Customer wajib dipilih.',
             'nama.required' => 'Nama wajib diisi.',
@@ -237,7 +272,9 @@ class SPPRController extends Controller
             'cicilan_per_bulan.required' => 'Cicilan per Bulan wajib diisi.',
         ]);
 
-        DB::transaction(function () use ($request) {
+        $paymentComponents = $this->validatedPaymentComponents($request);
+
+        DB::transaction(function () use ($request, $paymentComponents) {
             $this->ensureSprAvailable($request->id_customer, $request->id_booking, lock: true);
             $total = $this->hitungTotal($request);
     
@@ -254,6 +291,7 @@ class SPPRController extends Controller
                 'blok' => $request->blok,
                 'no' => $request->no,
                 'harga_jual' => $request->harga_jual,
+                'komponen_pembayaran' => $paymentComponents,
                 'asumsi_plafon_kpr' => $request->asumsi_plafon_kpr,
                 'biaya_surat_surat' => $request->biaya_surat_surat,
                 'peningkatan_mutu' => $request->peningkatan_mutu,
@@ -324,8 +362,8 @@ class SPPRController extends Controller
             'luas_tanah' => 'required|numeric',
             'blok' => 'required',
             'no' => 'required',
-            'harga_jual' => 'required|numeric',
-            'asumsi_plafon_kpr' => 'required|numeric',
+            'harga_jual' => 'required|integer|min:0',
+            'asumsi_plafon_kpr' => 'required|integer|min:0',
             'biaya_surat_surat' => 'required|numeric',
             'peningkatan_mutu' => 'required|numeric',
             'biaya_kelebihan_tanah' => 'nullable|numeric',
@@ -358,11 +396,13 @@ class SPPRController extends Controller
             'id_lokasi' => 'nullable|integer|exists:lokasi_kavling,id',
             'tahun_pembangunan' => 'nullable|integer|min:1900|max:2200',
             'id_rumah' => 'nullable|string|max:100',
-            'uang_muka_user' => 'nullable|numeric',
-            'sb_um' => 'nullable|numeric',
+            'uang_muka_user' => 'nullable|integer|min:0',
+            'sb_um' => 'nullable|integer|min:0',
         ]);
 
-        DB::transaction(function () use ($request, $sppr) {
+        $paymentComponents = $this->validatedPaymentComponents($request);
+
+        DB::transaction(function () use ($request, $sppr, $paymentComponents) {
             $this->ensureSprAvailable($request->id_customer, $sppr->id_booking, $sppr->id, lock: true);
             $total = $this->hitungTotal($request);
     
@@ -378,6 +418,7 @@ class SPPRController extends Controller
                 'blok' => $request->blok,
                 'no' => $request->no,
                 'harga_jual' => $request->harga_jual,
+                'komponen_pembayaran' => $paymentComponents,
                 'asumsi_plafon_kpr' => $request->asumsi_plafon_kpr,
                 'biaya_surat_surat' => $request->biaya_surat_surat,
                 'peningkatan_mutu' => $request->peningkatan_mutu,
@@ -468,7 +509,57 @@ class SPPRController extends Controller
             $template->setValue($key, htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8'));
         }
         $path = $template->save();
+        $this->appendPaymentComponentsToWord($path, $sppr->komponen_pembayaran ?? []);
         return response()->download($path, 'SPR-' . $sppr->id . '.docx')->deleteFileAfterSend(true);
+    }
+
+    private function appendPaymentComponentsToWord(string $path, array $components): void
+    {
+        if ($components === []) {
+            return;
+        }
+
+        $zip = new \ZipArchive;
+        if ($zip->open($path) !== true) {
+            throw new \RuntimeException('Dokumen SPR tidak dapat dibuka.');
+        }
+        try {
+            $xml = $zip->getFromName('word/document.xml');
+            $document = new \DOMDocument;
+            if ($xml === false || ! $document->loadXML($xml, LIBXML_NONET)) {
+                throw new \RuntimeException('Isi dokumen SPR tidak valid.');
+            }
+            $namespace = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+            $xpath = new \DOMXPath($document);
+            $xpath->registerNamespace('w', $namespace);
+            $after = $xpath->query('//w:p[.//w:t[contains(., "Nilai KPR")]]')->item(0);
+            if (! $after) {
+                throw new \RuntimeException('Bagian komponen pembayaran tidak ditemukan pada template SPR.');
+            }
+            $paragraphProperties = $xpath->query('./w:pPr', $after)->item(0);
+            $runProperties = $xpath->query('.//w:rPr', $after)->item(0);
+            foreach ($components as $component) {
+                $paragraph = $document->createElementNS($namespace, 'w:p');
+                if ($paragraphProperties) {
+                    $paragraph->appendChild($paragraphProperties->cloneNode(true));
+                }
+                $run = $document->createElementNS($namespace, 'w:r');
+                if ($runProperties) {
+                    $run->appendChild($runProperties->cloneNode(true));
+                }
+                $text = $document->createElementNS($namespace, 'w:t');
+                $text->nodeValue = $component['nama'].': '.\App\Support\SprMoney::format($component['nominal']);
+                $run->appendChild($text);
+                $paragraph->appendChild($run);
+                $after->parentNode->insertBefore($paragraph, $after->nextSibling);
+                $after = $paragraph;
+            }
+            if (! $zip->addFromString('word/document.xml', $document->saveXML())) {
+                throw new \RuntimeException('Komponen pembayaran gagal ditambahkan ke dokumen SPR.');
+            }
+        } finally {
+            $zip->close();
+        }
     }
 
     private function ensureSprAvailable($customerId, $bookingId = null, $exceptId = null, bool $lock = false): void
@@ -492,6 +583,41 @@ class SPPRController extends Controller
                 ]);
             }
         }
+    }
+
+    private function validatedPaymentComponents(Request $request): array
+    {
+        $data = $request->validate([
+            'komponen_pembayaran' => ['sometimes', 'array', 'max:20'],
+            'komponen_pembayaran.*.nama' => ['required', 'string', 'max:100'],
+            'komponen_pembayaran.*.nominal' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $components = array_values(array_map(fn ($item) => [
+            'nama' => trim($item['nama']),
+            'nominal' => (int) $item['nominal'],
+        ], $data['komponen_pembayaran'] ?? []));
+        foreach ($components as $index => $component) {
+            if ($component['nama'] === '') {
+                throw ValidationException::withMessages([
+                    "komponen_pembayaran.$index.nama" => 'Nama komponen pembayaran wajib diisi.',
+                ]);
+            }
+        }
+        $total = (int) ($request->uang_muka_user ?? 0)
+            + (int) ($request->sb_um ?? 0)
+            + (int) ($request->asumsi_plafon_kpr ?? 0)
+            + array_sum(array_column($components, 'nominal'));
+        $price = (int) $request->harga_jual;
+
+        if ($total !== $price) {
+            throw ValidationException::withMessages([
+                'komponen_pembayaran' => 'Total komponen pembayaran harus sama dengan Harga Jual. Selisih Rp '
+                    .number_format(abs($price - $total), 0, ',', '.').'.',
+            ]);
+        }
+
+        return $components;
     }
 
     private function hitungTotal(Request $request)

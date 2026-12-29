@@ -93,6 +93,13 @@ class Customer extends Model
         return $this->belongsTo(ProgresListPenjualan::class, 'id_status_progres');
     }
 
+    public function scopeEligibleForPreAkadTransaction(Builder $query): Builder
+    {
+        return $query->whereIn('id_status_progres', [2, 4, 7])
+            ->where('stt_arsip', 0)
+            ->whereDoesntHave('akadDetail', fn (Builder $akad) => $akad->where('status', 2));
+    }
+
     public function scopeWithProgressDates(Builder $query): Builder
     {
         return $query->addSelect('customer.*')->addSelect([
@@ -136,6 +143,11 @@ class Customer extends Model
     public function akadDetail()
     {
         return $this->hasMany(AkadDetail::class, 'id_customer');
+    }
+
+    public function bast()
+    {
+        return $this->hasOne(BAST::class, 'id_customer');
     }
 
     public function piutangs()

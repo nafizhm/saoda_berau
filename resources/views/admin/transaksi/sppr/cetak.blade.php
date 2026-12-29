@@ -71,6 +71,9 @@
             <tr><td class="label">Uang Muka User</td><td class="colon">:</td><td>{{ $rupiah($sppr->uang_muka_user ?? $sppr->nominal_dp) }}</td></tr>
             <tr><td class="label">Subsidi Bantuan Uang Muka (SBUM)</td><td class="colon">:</td><td>{{ $rupiah($sppr->sb_um) }}</td></tr>
             <tr><td class="label">Nilai KPR ( Plafond )</td><td class="colon">:</td><td>{{ $rupiah($sppr->asumsi_plafon_kpr) }}</td></tr>
+            @foreach ($sppr->komponen_pembayaran ?? [] as $component)
+                <tr><td class="label">{{ $component['nama'] }}</td><td class="colon">:</td><td>{{ $rupiah($component['nominal']) }}</td></tr>
+            @endforeach
         </table>
 
         <table class="signatures">

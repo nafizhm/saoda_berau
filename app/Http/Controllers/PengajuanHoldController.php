@@ -17,6 +17,7 @@ use App\Models\PersyaratanLegal;
 use App\Models\Piutang;
 use App\Models\PengaturanMedia;
 use App\Models\ProgresListPenjualan;
+use App\Models\SPPR;
 use App\Models\UploudFile;
 use App\Traits\LogAktivitasTrait;
 use Carbon\Carbon;
@@ -45,6 +46,13 @@ class PengajuanHoldController extends Controller
             $data = PengajuanHold::with(['marketing', 'lokasi', 'kavling'])->where('is_archived', false)->get();
             $sprMenu = \App\Models\Menu::where('route_name', 'sppr.index')->value('id');
             $canCreateSpr = $sprMenu && \App\Models\HakAkses::where('id_user', auth()->id())->where('id_menu', $sprMenu)->where('tambah', 1)->exists();
+            $normalizeName = static fn ($name) => mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $name)));
+            $normalizeNik = static fn ($nik) => preg_replace('/\D/', '', (string) $nik);
+            $existingSpr = $canCreateSpr ? SPPR::query()->get(['id_booking', 'nama', 'nik']) : collect();
+            $sprBookingIds = $existingSpr->pluck('id_booking')->filter()->flip();
+            $sprNiks = $existingSpr->pluck('nik')->map($normalizeNik)->filter()->flip();
+            $sprByName = $existingSpr->filter(fn ($spr) => $normalizeName($spr->nama) !== '')
+                ->groupBy(fn ($spr) => $normalizeName($spr->nama));
 
             return DataTables::of($data)
                 ->addIndexColumn()
@@ -84,12 +92,19 @@ class PengajuanHoldController extends Controller
 
                     return $namaLokasi . '<br>' . $kodeKavling;
                 })
-                ->addColumn('action', function ($row) use ($permissions, $canCreateSpr): string {
+                ->addColumn('action', function ($row) use ($permissions, $canCreateSpr, $normalizeName, $normalizeNik, $sprBookingIds, $sprNiks, $sprByName): string {
                     $archiveUrl  = route('pengajuan-hold.archive', $row->id);
                     $verifUrl    = route('pengajuan-hold.verifikasi', $row->id);
+                    $name = $normalizeName($row->nama_lengkap);
+                    $nik = $normalizeNik($row->nik);
+                    $hasSpr = $sprBookingIds->has($row->id)
+                        || ($nik !== '' && $sprNiks->has($nik))
+                        || ($name !== '' && ($sprByName[$name] ?? collect())->contains(
+                            fn ($spr) => $nik === '' || $normalizeNik($spr->nik) === '' || $normalizeNik($spr->nik) === $nik
+                        ));
 
                     $btn = '<div class="text-start">';
-                    if ($canCreateSpr && (int) $row->stt_reg === 2) {
+                    if ($canCreateSpr && (int) $row->stt_reg === 2 && ! $hasSpr) {
                         $btn .= '<a class="btn btn-success btn-xs mr-1" href="' . e(route('sppr.create', ['booking_id' => $row->id])) . '"><i class="fas fa-file-signature mr-1"></i>Buat SPR</a>';
                     }
 

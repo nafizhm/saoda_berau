@@ -61,6 +61,68 @@ class LegalDocumentUploadTest extends TestCase
         $this->actingAs($user);
     }
 
+    public function test_listing_distinguishes_attached_documents_and_shows_unit_and_icon_actions(): void
+    {
+        Schema::table('jenis_berkas', function (Blueprint $table) {
+            $table->integer('urutan')->nullable();
+            $table->string('singkatan')->nullable();
+        });
+        DB::table('jenis_berkas')->insert(['id' => 3, 'nama' => 'Kartu Keluarga', 'aktif' => 1]);
+        foreach ([
+            'customer' => ['nama_lengkap', 'id_lokasi', 'id_kavling'],
+            'lokasi_kavling' => ['nama_kavling'],
+            'kavling_peta' => ['kode_kavling', 'id_lokasi'],
+            'bank_kpr' => ['nama'],
+            'menu' => ['route_name', 'kategori', 'id_parent', 'urutan'],
+            'hak_akses' => ['id_user', 'id_menu', 'lihat', 'edit'],
+            'konfigurasi' => [],
+            'konfigurasi_media' => ['jenis_data', 'stt_aktif', 'nama_file'],
+        ] as $name => $fields) {
+            Schema::create($name, function (Blueprint $table) use ($fields) {
+                $table->id();
+                foreach ($fields as $field) { $table->string($field)->nullable(); }
+            });
+        }
+        DB::table('lokasi_kavling')->insert([
+            ['id' => 1, 'nama_kavling' => 'Perumahan Berau'],
+            ['id' => 2, 'nama_kavling' => 'Perumahan Lama'],
+        ]);
+        DB::table('kavling_peta')->insert(['id' => 1, 'id_lokasi' => 1, 'kode_kavling' => 'A-12']);
+        DB::table('customer')->insert(['id' => 1, 'nama_lengkap' => 'Customer Berau', 'id_lokasi' => 2, 'id_kavling' => 1]);
+        PersyaratanLegal::findOrFail(1)->update([
+            'id_customer' => 1,
+            'status_jenis_berkas' => ['1' => 1, '3' => 1],
+            'file_jenis_berkas' => ['1' => 'ktp.pdf'],
+            'bukti_tanda_terima' => 'terima.pdf',
+            'tanggal_penyerahan' => '2026-12-27',
+        ]);
+        DB::table('menu')->insert(['id' => 1, 'route_name' => 'pengajuan-berkas.index']);
+        DB::table('hak_akses')->insert(['id_user' => 1, 'id_menu' => 1, 'lihat' => 1, 'edit' => 1]);
+        $user = new \App\Models\User;
+        $user->id = 1;
+        $user->username = 'tester';
+        $this->actingAs($user);
+
+        $this->get(route('pengajuan-berkas.index'))->assertOk()
+            ->assertSee('Nama Perumahan')->assertSee('Blok/Unit');
+        $response = $this->getJson(route('pengajuan-berkas.index'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()
+            ->assertJsonPath('data.0.nama_perumahan', 'Perumahan Berau')
+            ->assertJsonPath('data.0.blok_unit', 'A-12');
+        $row = $response->json('data.0');
+        $this->assertStringContainsString('fa-check-circle text-primary', $row['berkas_1']);
+        $this->assertStringContainsString('fa-check-circle text-success', $row['berkas_3']);
+        $this->assertStringNotContainsString('Tanda Terima', $row['status_pengiriman']);
+        $this->assertStringContainsString('title="Lihat tanda terima"', $row['action']);
+        $this->assertStringContainsString('fa-paperclip', $row['action']);
+        $this->assertStringContainsString('fa-university', $row['action']);
+        $this->assertStringContainsString('fa-print', $row['action']);
+        $this->getJson(route('pengajuan-berkas.index', ['id_lokasi' => 1]), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson(route('pengajuan-berkas.index', ['id_lokasi' => 2]), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_bank_handover_saves_date_and_recipient_without_changing_documents(): void
     {
         $this->prepareBankHandover();

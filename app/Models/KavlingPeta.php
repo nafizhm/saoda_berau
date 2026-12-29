@@ -41,10 +41,6 @@ class KavlingPeta extends Model
         return $this->belongsTo(LokasiKavling::class, 'id_lokasi', 'id');
     }
 
-    public function settingProyek()
-    {
-        return $this->hasOne(SettingProyek::class, 'id_kavling');
-    }
     public function customer()
     {
         return $this->hasOne(Customer::class, 'id_kavling', 'id')

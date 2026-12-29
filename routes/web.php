@@ -55,8 +55,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
-require __DIR__ . '/material.php';
-require __DIR__ . '/proyek.php';
 
 Route::get('/', function () {
     if (Auth::check()) {
@@ -130,7 +128,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('admin/modul/pengaturan', [\App\Http\Controllers\ModulController::class, 'pengaturan'])->name('modul.pengaturan');
     Route::get('admin/modul/master-data', [\App\Http\Controllers\ModulController::class, 'masterData'])->name('modul.master-data');
     Route::get('admin/modul/keuangan', [\App\Http\Controllers\ModulController::class, 'keuangan'])->name('modul.keuangan');
-    Route::get('admin/modul/material', [\App\Http\Controllers\ModulController::class, 'material'])->name('modul.material');
     Route::get('admin/modul/penjualan', [\App\Http\Controllers\ModulController::class, 'penjualan'])->name('modul.penjualan');
     Route::get('admin/modul/legalitas', [\App\Http\Controllers\ModulController::class, 'legalitas'])->name('modul.legalitas');
     Route::get('admin/modul/laporan', [\App\Http\Controllers\ModulController::class, 'laporan'])->name('modul.laporan');
@@ -360,7 +357,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('pengaturan-pengguna/user-update/{id}', [PengaturanPenggunaController::class, 'updateUser'])->name('pengaturan-pengguna.update-user');
         Route::resource('pengaturan-pengguna', PengaturanPenggunaController::class);
         Route::resource('list-penjualan', ListPenjualanController::class);
-        Route::resource('hak-akses', HakAksesController::class);
+        Route::resource('hak-akses', HakAksesController::class)->only(['index']);
         Route::get('get-hak-akses', [HakAksesController::class, 'getHakAkses'])->name('admin.getHakAkses');
         Route::put('updateHakAkses', [HakAksesController::class, 'updateHakAkses'])->name('admin.updateHakAkses');
 
