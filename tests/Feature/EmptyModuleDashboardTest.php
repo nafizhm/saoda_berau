@@ -2,10 +2,25 @@
 
 namespace Tests\Feature;
 
-use Tests\Support\MaterialTestCase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\AdminDashboardTestCase;
 
-class EmptyModuleDashboardTest extends MaterialTestCase
+class EmptyModuleDashboardTest extends AdminDashboardTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach (['laporan', 'legalitas', 'pengaturan'] as $category) {
+            $id = DB::table('menu')->insertGetId([
+                'title' => $category,
+                'route_name' => 'modul.'.$category,
+                'kategori' => $category,
+                'lihat' => 1,
+            ]);
+            DB::table('hak_akses')->insert(['id_user' => 1, 'id_menu' => $id, 'lihat' => 1]);
+        }
+    }
+
     public function test_module_entry_pages_only_show_their_heading_in_the_main_content(): void
     {
         foreach (['laporan' => 'Modul Laporan', 'legalitas' => 'Modul Legalitas', 'pengaturan' => 'Modul Pengaturan Aplikasi'] as $module => $title) {

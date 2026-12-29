@@ -2,8 +2,7 @@
     $children = $navigationMenus->where('id_parent', $item->id)->reject(fn ($child) => in_array($child->id, $trail));
     $hasRoute = $item->route_name && \Illuminate\Support\Facades\Route::has($item->route_name);
     $current = request()->route()->getName();
-    $menuRouteGroup = fn ($name) => \Illuminate\Support\Str::before(
-        str_starts_with($name, 'proyek.') ? substr($name, strlen('proyek.')) : $name, '.');
+    $menuRouteGroup = fn ($name) => \Illuminate\Support\Str::before($name, '.');
     $activeIds = $navigationMenus->filter(fn ($candidate) => $candidate->route_name &&
         (request()->routeIs($candidate->route_name) ||
         $menuRouteGroup($current) === $menuRouteGroup($candidate->route_name)))->pluck('id')->all();

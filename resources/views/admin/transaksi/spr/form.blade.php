@@ -62,7 +62,23 @@
                         'asumsi_plafon_kpr' => \App\Support\KprSimulation::PLAFOND,
                     ];
                 @endphp
-                @foreach (['harga_jual' => 'Harga Jual', 'uang_muka_user' => 'Uang Muka User', 'sb_um' => 'Subsidi Bantuan Uang Muka (SBUM)', 'asumsi_plafon_kpr' => 'Nilai KPR ( Plafond )'] as $field => $label)
+                <div class="spr-price-highlight rounded p-3 mb-4">
+                    <div class="form-group row mb-0">
+                        <label for="harga_jual" class="col-sm-3 col-form-label font-weight-bold">Harga Jual</label>
+                        <div class="col-sm-8">
+                            <div class="input-group">
+                                <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+                                <input type="text" inputmode="numeric" name="harga_jual" id="harga_jual" class="form-control rupiah font-weight-bold" value="{{ $spr ? '' : number_format($hargaDefaults['harga_jual'], 0, ',', '.') }}" required>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <h6 class="font-weight-bold mb-0">Komponen Pembayaran</h6>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="add-payment-component"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Tambah Komponen</button>
+                </div>
+                <p class="text-muted small mb-3">Jumlah semua komponen pembayaran harus sama dengan Harga Jual.</p>
+                @foreach (['uang_muka_user' => 'Uang Muka User', 'sb_um' => 'Subsidi Bantuan Uang Muka (SBUM)', 'asumsi_plafon_kpr' => 'Nilai KPR ( Plafond )'] as $field => $label)
                     <div class="form-group row">
                         <label for="{{ $field }}" class="col-sm-3 col-form-label">{{ $label }}</label>
                         <div class="col-sm-8">
@@ -73,6 +89,34 @@
                         </div>
                     </div>
                 @endforeach
+                <div id="extra-payment-components"></div>
+                <template id="payment-component-template">
+                    <div class="form-group row payment-component-row">
+                        <label class="col-sm-3 col-form-label">Komponen Tambahan</label>
+                        <div class="col-sm-8">
+                            <div class="row">
+                                <div class="col-md-5 mb-2 mb-md-0">
+                                    <input type="text" name="komponen_pembayaran[__INDEX__][nama]" class="form-control payment-component-name" placeholder="Nama komponen" maxlength="100" required aria-label="Nama komponen pembayaran">
+                                </div>
+                                <div class="col-md-5 mb-2 mb-md-0">
+                                    <div class="input-group">
+                                        <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+                                        <input type="text" inputmode="numeric" name="komponen_pembayaran[__INDEX__][nominal]" class="form-control rupiah payment-component-nominal" placeholder="Nominal" required aria-label="Nominal komponen pembayaran">
+                                    </div>
+                                </div>
+                                <div class="col-md-2"><button type="button" class="btn btn-outline-danger remove-payment-component" aria-label="Hapus komponen pembayaran"><i class="fas fa-trash" aria-hidden="true"></i></button></div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <div class="row mb-2">
+                    <div class="col-sm-3 font-weight-bold">Total Komponen</div>
+                    <div class="col-sm-8 font-weight-bold" id="payment-component-total" aria-live="polite">Rp 0</div>
+                </div>
+                <div class="row mb-4">
+                    <div class="col-sm-3">Selisih dari Harga Jual</div>
+                    <div class="col-sm-8" id="payment-component-balance" aria-live="polite"></div>
+                </div>
                 <hr>
                 <h6 class="font-weight-bold mb-3">Data Pasangan</h6>
                 @foreach (['nama_pasangan' => 'Nama Pasangan', 'nik_pasangan' => 'NIK Pasangan', 'no_hp_pasangan' => 'No. HP Pasangan', 'pekerjaan_pasangan' => 'Pekerjaan Pasangan'] as $field => $label)
@@ -214,13 +258,55 @@
     </div>
 </main>
 @endsection
+@push('css')
+<style>
+    .spr-price-highlight { background: #e8f2ff; border: 1px solid #82b2f1; color: #174c8e; }
+    .spr-price-highlight .input-group-text { background: #d6e8ff; border-color: #82b2f1; color: #174c8e; }
+    .spr-price-highlight .form-control { border-color: #82b2f1; color: #174c8e; }
+</style>
+@endpush
 @push('scripts')
 <script>
     var audio = new Audio('{{ asset('audio/notification.ogg') }}');
+    let paymentComponentIndex = 0;
+
+    function addPaymentComponent(component = {}) {
+        const template = document.getElementById('payment-component-template').innerHTML;
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = template.replaceAll('__INDEX__', paymentComponentIndex++);
+        const row = wrapper.firstElementChild;
+        row.querySelector('.payment-component-name').value = component.nama || '';
+        row.querySelector('.payment-component-nominal').value = component.nominal ? formatNumber(component.nominal) : '';
+        document.getElementById('extra-payment-components').appendChild(row);
+        updatePaymentSummary();
+    }
+
+    function paymentDifference() {
+        const fixedTotal = ['uang_muka_user', 'sb_um', 'asumsi_plafon_kpr']
+            .reduce((total, field) => total + unformatNumber($('#' + field).val()), 0);
+        let extraTotal = 0;
+        $('.payment-component-nominal').each(function () {
+            extraTotal += unformatNumber(this.value);
+        });
+        const total = fixedTotal + extraTotal;
+        const difference = unformatNumber($('#harga_jual').val()) - total;
+        $('#payment-component-total').text('Rp ' + formatNumber(total));
+        const $balance = $('#payment-component-balance');
+        $balance.toggleClass('text-success', difference === 0).toggleClass('text-danger', difference !== 0);
+        $balance.text(difference === 0 ? 'Sesuai dengan Harga Jual' :
+            (difference > 0 ? 'Kurang Rp ' : 'Lebih Rp ') + formatNumber(Math.abs(difference)));
+        return difference;
+    }
+
+    function updatePaymentSummary() {
+        paymentDifference();
+    }
+
     $(function () {
         $('.select-customer').select2({ theme: 'bootstrap4', width: '100%', placeholder: 'Pilih data' });
         const isEditing = @json((bool) $spr);
         const initialData = @json($spr ?? $bookingData ?? null);
+        (initialData?.komponen_pembayaran || []).forEach(addPaymentComponent);
         if (initialData) {
             Object.entries(initialData).forEach(function ([key, value]) {
                 const input = document.getElementById(key);
@@ -238,12 +324,25 @@
             $('#id_lokasi').val(initialData.id_lokasi || '').trigger('change');
             $('#uang_muka_user').val(formatNumber(initialData.uang_muka_user ?? initialData.nominal_dp ?? 0));
             $('#id_marketing').trigger('change.select2');
+            updatePaymentSummary();
         } else {
             $('#no_spr').val(@json($nextNoSpr));
+            hitungTotal();
         }
     });
+        $(document).on('click', '#add-payment-component', function () {
+            addPaymentComponent();
+            $('.payment-component-name').last().trigger('focus');
+        });
+
+        $(document).on('click', '.remove-payment-component', function () {
+            $(this).closest('.payment-component-row').remove();
+            updatePaymentSummary();
+        });
+
         $(document).on('change', '#id_customer', function() {
             let id = $(this).val();
+            $('#extra-payment-components').empty();
             if (!id) {
                 $('#nama, #alamat, #nik, #no_telp, #luas_bangunan, #luas_tanah, #blok, #no, #harga_jual, #biaya_surat_surat, #peningkatan_mutu').val('');
                 $('#total_yang_harus_dibayar, #cicilan_per_bulan, #asumsi_plafon_kpr, #biaya_kelebihan_tanah, #biaya_sudut, #biaya_lain_lain').val('');
@@ -253,6 +352,7 @@
                 });
                 $('#id_lokasi').val('').trigger('change');
                 $('#id_marketing').val('').trigger('change');
+                hitungTotal();
                 return;
             }
 
@@ -302,6 +402,7 @@
             let peningkatanMutu = unformatNumber($('#peningkatan_mutu').val());
             let total = hargaJual - (asumsiPlafon + peningkatanMutu);
             $('#total_yang_harus_dibayar').val(formatNumber(total));
+            updatePaymentSummary();
         }
 
         function formatRupiah(angka) {
@@ -330,6 +431,11 @@
 
         $('#formData').on('submit', function(e) {
             e.preventDefault();
+
+            if (paymentDifference() !== 0) {
+                toastr.error('Total komponen pembayaran harus sama dengan Harga Jual.');
+                return;
+            }
 
             let submitBtn = $('#submitBtn');
             let spinner = submitBtn.find('.spinner-border');
@@ -362,6 +468,9 @@
             rupiahFields.forEach(function(field) {
                 let val = $('#' + field).val();
                 formData.set(field, unformatNumber(val));
+            });
+            $('.payment-component-nominal').each(function () {
+                formData.set(this.name, unformatNumber(this.value));
             });
 
             formData.append('_method', method);

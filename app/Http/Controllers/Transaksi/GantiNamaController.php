@@ -15,6 +15,7 @@ use App\Models\PersyaratanLegal;
 use App\Models\Piutang;
 use App\Models\UploudFile;
 use App\Models\Wawancara;
+use App\Rules\CustomerBelumAkad;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -86,7 +87,7 @@ class GantiNamaController extends Controller
         }
 
         $customers = Customer::select(['id', 'nama_lengkap'])
-            ->whereIn('id_status_progres', [2, 4, 7])->where('stt_arsip', 0)
+            ->eligibleForPreAkadTransaction()
             ->get();
 
         $rekeningList = Bank::all();
@@ -107,7 +108,7 @@ class GantiNamaController extends Controller
     {
         $request->validate([
             'tgl_ganti'        => 'required',
-            'id_customer_lama' => 'required',
+            'id_customer_lama' => ['required', 'integer', new CustomerBelumAkad],
             'biaya_ganti_nama' => 'nullable',
             'id_metode_bayar'  => 'nullable',
             'id_bank'          => 'nullable',

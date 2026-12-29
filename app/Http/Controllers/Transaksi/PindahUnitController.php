@@ -12,6 +12,7 @@ use App\Models\Pemasukan;
 use App\Models\PengaturanMedia;
 use App\Models\PindahUnit;
 use App\Models\Piutang;
+use App\Rules\CustomerBelumAkad;
 use App\Traits\LogAktivitasTrait;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -106,7 +107,7 @@ class PindahUnitController extends Controller
         }
 
         $customers = Customer::select(['id', 'nama_lengkap'])
-            ->whereIn('id_status_progres', [2, 4, 7])->where('stt_arsip', 0)
+            ->eligibleForPreAkadTransaction()
             ->get();
 
         $tanggalSekarang = Carbon::now('Asia/Jakarta')->format('Y-m-d');
@@ -146,7 +147,7 @@ class PindahUnitController extends Controller
         $request->validate([
             'tgl_pindah'        => 'required',
             'biaya_admin'       => 'nullable',
-            'id_customer'       => 'required',
+            'id_customer'       => ['required', 'integer', new CustomerBelumAkad],
             'id_kavling_baru'   => 'required',
             'keterangan_pindah' => 'required',
             'id_bank'           => 'nullable',

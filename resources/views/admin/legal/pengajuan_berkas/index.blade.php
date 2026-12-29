@@ -5,8 +5,8 @@
 <div class="card-body">
 <div class="row mb-3"><div class="col-md-4"><label for="filter_lokasi">Lokasi Perumahan</label><select id="filter_lokasi" class="form-control"><option value="">Semua Perumahan</option>@foreach ($lokasiList as $lokasi)<option value="{{ $lokasi->id }}">{{ $lokasi->nama_kavling }}</option>@endforeach</select></div></div>
 <div class="table-responsive"><table class="table table-bordered small table-striped data-table w-100">
-<colgroup><col style="width:40px"><col>@foreach ($jenisBerkas as $jenis)<col style="width:60px">@endforeach<col style="width:115px"><col style="width:185px"></colgroup>
-<thead><tr><th>No</th><th class="customer-column">Nama Customer</th>@foreach ($jenisBerkas as $jenis)<th class="document-column" title="{{ $jenis->nama }}">{{ $jenis->singkatan ?: $jenis->nama }}</th>@endforeach<th>Status</th><th>Action</th></tr></thead></table></div>
+<colgroup><col style="width:40px"><col style="width:250px"><col style="width:220px"><col style="width:120px">@foreach ($jenisBerkas as $jenis)<col style="width:60px">@endforeach<col style="width:115px"><col style="width:150px"></colgroup>
+<thead><tr><th>No</th><th class="customer-column">Nama Customer</th><th>Nama Perumahan</th><th>Blok/Unit</th>@foreach ($jenisBerkas as $jenis)<th class="document-column" title="{{ $jenis->nama }}">{{ $jenis->singkatan ?: $jenis->nama }}</th>@endforeach<th>Status</th><th>Action</th></tr></thead></table></div>
 </div></div></div></section></div>
 <div class="modal fade" id="modalForm" tabindex="-1" aria-labelledby="modalFormLabel" data-backdrop="static"><div class="modal-dialog modal-lg"><div class="modal-content">
 <div class="modal-header bg-indigo"><h5 class="modal-title text-white font-weight-bold" id="modalFormLabel">Edit Kelengkapan Berkas</h5><button type="button" class="close text-white" data-dismiss="modal" aria-label="Tutup"><span>&times;</span></button></div>
@@ -52,13 +52,15 @@ $(function () {
     const permissions = @json($permissions);
     const baseUrl = @json(asset('assets/legal/pengajuan_berkas/berkas'));
     const table = $('.data-table').DataTable({processing:true, serverSide:false, ordering:false, responsive:false, autoWidth:false,
+        drawCallback:function(){ $('.data-table [data-toggle="tooltip"]').tooltip({container:'body'}); },
         ajax:{url:@json(route('pengajuan-berkas.index')), data:function(data){data.id_lokasi=$('#filter_lokasi').val();}},
         columns:[{data:'DT_RowIndex', searchable:false, className:'text-center text-nowrap', width:'40px'}, {data:'nama_customer', className:'customer-column'},
+            {data:'nama_perumahan', className:'text-nowrap'}, {data:'blok_unit', className:'text-center text-nowrap'},
             @foreach ($jenisBerkas as $jenis)
             {data:'berkas_{{ $jenis->id }}', searchable:false, className:'text-center document-column', width:'60px'},
             @endforeach
             {data:'status_pengiriman', searchable:false, className:'text-center', width:'115px'},
-            {data:'action', searchable:false, className:'text-center', width:'185px'}]
+            {data:'action', searchable:false, className:'text-center text-nowrap', width:'150px'}]
     });
     $('#filter_lokasi').select2({theme:'bootstrap4', width:'100%'}).on('change',function(){table.ajax.reload();});
     $(document).on('click', '.bank-handover', function () {
@@ -157,8 +159,8 @@ $(function () {
 @endpush
 
 <style>
-.data-table { table-layout:fixed; min-width:{{ 640 + $jenisBerkas->count() * 60 }}px; }
-.data-table .customer-column { min-width:300px; overflow-wrap:anywhere; vertical-align:middle; }
+.data-table { table-layout:fixed; min-width:{{ 895 + $jenisBerkas->count() * 60 }}px; }
+.data-table .customer-column { overflow-wrap:anywhere; vertical-align:middle; }
 .data-table .document-column { width:60px !important; min-width:60px; max-width:60px; padding:8px 4px; text-align:center; vertical-align:middle; overflow-wrap:anywhere; }
 #legalPreviewModal { z-index:1070; }
 </style>

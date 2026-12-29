@@ -5,9 +5,9 @@ namespace Tests\Feature;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Tests\Support\MaterialTestCase;
+use Tests\Support\AdminDashboardTestCase;
 
-class KeuanganDashboardSummaryTest extends MaterialTestCase
+class KeuanganDashboardSummaryTest extends AdminDashboardTestCase
 {
     protected function setUp(): void
     {

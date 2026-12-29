@@ -38,6 +38,12 @@ class PersyaratanLegal extends Model
         'file_jenis_berkas' => 'array',
     ];
 
+    public function hasCompletedDocument(int $jenisId): bool
+    {
+        return ! empty(($this->file_jenis_berkas ?? [])[$jenisId])
+            || (int) (($this->status_jenis_berkas ?? [])[$jenisId] ?? 0) === 1;
+    }
+
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'id_customer');

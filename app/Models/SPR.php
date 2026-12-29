@@ -22,6 +22,7 @@ class SPR extends Model
         'blok',
         'no',
         'harga_jual',
+        'komponen_pembayaran',
         'asumsi_plafon_kpr',
         'biaya_surat_surat',
         'peningkatan_mutu',
@@ -82,6 +83,7 @@ class SPR extends Model
     ];
 
     protected $casts = [
+        'komponen_pembayaran' => 'array',
         'uang_muka_user' => 'integer',
         'sb_um' => 'integer',
         'luas_bangunan' => 'integer',
