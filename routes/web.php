@@ -244,7 +244,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('akad/detail/data/{id}', [AkadController::class, 'detailData'])->name('akad.detail.data');
         Route::get('/akad/download/{id}', [AkadController::class, 'downloadWord'])->name('akad.download');
 
-        Route::get('cetak-bast/{id_customer}', [BastController::class, 'cetakBast'])
+        Route::get('cetak-bast/{id_customer}', [BastController::class, 'cetakPdf'])
             ->name('bast.cetak');
         Route::get('/bast/generate-no', [BASTController::class, 'generateNoBAST'])->name('generateNoBAST');
         Route::resource('bast', BASTController::class);

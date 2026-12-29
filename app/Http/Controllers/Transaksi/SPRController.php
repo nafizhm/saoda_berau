@@ -611,15 +611,16 @@ class SPRController extends Controller
             $pdf->MultiCell($w, 4.4, 'Rp ' . $v, 0, 'L', false, 0, $x, $y, true, 0, false, false, 4.4, 'T', true);
         };
 
-        // Centang "[   ]" ditulis persis seperti contoh Word: huruf 'x'
-        // regular langsung sesudah kurung '[' ("[x ]"), bukan bold di tengah
-        // kotak — kalau digeser/center, x menimpa kurung dan terlihat kotor.
-        // $x di bawah = posisi '[' background + lebar glif '[' (1,04 mm).
-        $centang = function (float $x, float $y, bool $on) use ($pdf) {
+        // Centang "[   ]" ditulis CENTER di antara '[' dan ']' background
+        // (seperti BAST): $tengah = titik tengah ruang dalam kotak, posisi
+        // x dihitung dari GetStringWidth('x')/2 supaya benar-benar center.
+        // Menulis nempel '[' ("[x ]") terlihat miring ke kiri.
+        $centang = function (float $tengah, float $y, bool $on) use ($pdf) {
             if (! $on) {
                 return;
             }
             $pdf->SetFont('helvetica', '', 10);
+            $x = $tengah - ($pdf->GetStringWidth('x') / 2);
             $pdf->MultiCell(3, 4.4, 'x', 0, 'L', false, 0, $x, $y, true, 0, false, false, 4.4, 'T', true);
         };
 
@@ -722,20 +723,20 @@ class SPRController extends Controller
         $tutup(151.5, 131.2, 10, 5.0);
         $teks(152.1, 131.5, trim($nilaiPasangan($spr->sisa_cicilan_pasangan, '') . ' Bulan'), 20);
 
-        // Posisi '[' background (spr.pdf): Ya pemohon 63,84 / Tidak 76,09;
-        // pasangan 153,84 / 166,09. y = origin baris 140,27 dikurangi tinggi
-        // cell (4,4) ≈ 137,0. Tambahkan 1,04 (lebar '[') untuk titik x.
-        $centang(64.9, 136.9, ($spr->riwayat_menunggak ?? null) === 'Ya');
-        $centang(77.1, 136.9, ($spr->riwayat_menunggak ?? null) === 'Tidak');
-        $centang(154.9, 136.9, ($spr->riwayat_menunggak_pasangan ?? null) === 'Ya');
-        $centang(167.1, 136.9, ($spr->riwayat_menunggak_pasangan ?? null) === 'Tidak');
+        // Titik tengah ruang dalam kotak "[   ]" background (spr.pdf):
+        // riwayat Ya pemohon 65,95 / Tidak 78,20; pasangan 155,94 / 168,19
+        // (inner 64,88-67,02 dst., lebar 2,13 mm). y = origin 140,27 - 4,4.
+        $centang(65.95, 136.9, ($spr->riwayat_menunggak ?? null) === 'Ya');
+        $centang(78.20, 136.9, ($spr->riwayat_menunggak ?? null) === 'Tidak');
+        $centang(155.94, 136.9, ($spr->riwayat_menunggak_pasangan ?? null) === 'Ya');
+        $centang(168.19, 136.9, ($spr->riwayat_menunggak_pasangan ?? null) === 'Tidak');
 
-        // Sumber info: '[' di 16,94 / 52,94 / 88,94 / 124,94 / 161,03 (spr.pdf).
-        $centang(18.0, 151.1, $sumber === 'Media Sosial');
-        $centang(54.0, 151.1, $sumber === 'Teman / Keluarga');
-        $centang(90.0, 151.1, $sumber === 'Brosur');
-        $centang(126.0, 151.1, $sumber === 'Internet');
-        $centang(162.1, 151.1, $sumber === 'Lainnya');
+        // Sumber info tengah: 19,05 / 55,05 / 91,04 / 127,05 / 163,14 (spr.pdf).
+        $centang(19.05, 151.1, $sumber === 'Media Sosial');
+        $centang(55.05, 151.1, $sumber === 'Teman / Keluarga');
+        $centang(91.04, 151.1, $sumber === 'Brosur');
+        $centang(127.05, 151.1, $sumber === 'Internet');
+        $centang(163.14, 151.1, $sumber === 'Lainnya');
 
         // ---------- Halaman 3 ----------
         $pdf->AddPage('P', 'A4');
