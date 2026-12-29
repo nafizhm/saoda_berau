@@ -27,12 +27,8 @@ class SPRController extends Controller
         $permissions = HakAksesController::getUserPermissions();
 
         if ($request->ajax()) {
-<<<<<<< HEAD:app/Http/Controllers/Transaksi/SPPRController.php
             $documentTypeIds = JenisBerkas::where('aktif', 1)->pluck('id');
-            $data = SPPR::with(['customer.lokasi', 'customer.progres', 'customer.bast', 'booking.lokasi', 'marketing', 'pemberkasan'])->orderBy('id', 'desc');
-=======
-            $data = SPR::with(['customer.lokasi', 'booking.lokasi', 'marketing', 'pemberkasan'])->orderBy('id', 'desc');
->>>>>>> 63302ca2f03dc664f5ac888266b7fe9577bc099a:app/Http/Controllers/Transaksi/SPRController.php
+            $data = SPR::with(['customer.lokasi', 'customer.progres', 'customer.bast', 'booking.lokasi', 'marketing', 'pemberkasan'])->orderBy('id', 'desc');
 
             return DataTables::of($data)
                 ->addIndexColumn()
@@ -276,12 +272,8 @@ class SPRController extends Controller
             'id_lokasi' => 'nullable|integer|exists:lokasi_kavling,id',
             'tahun_pembangunan' => 'nullable|integer|min:1900|max:2200',
             'id_rumah' => 'nullable|string|max:100',
-<<<<<<< HEAD:app/Http/Controllers/Transaksi/SPPRController.php
             'uang_muka_user' => 'nullable|integer|min:0',
             'sb_um' => 'nullable|integer|min:0',
-=======
-            'uang_muka_user' => 'nullable|numeric',
-            'sb_um' => 'nullable|numeric',
             'nama_pasangan' => 'nullable|string|max:255',
             'nik_pasangan' => 'nullable|string|max:32',
             'no_hp_pasangan' => 'nullable|string|max:32',
@@ -303,7 +295,6 @@ class SPRController extends Controller
             'sisa_cicilan_pasangan' => 'nullable|integer|min:0|max:600',
             'riwayat_menunggak_pasangan' => 'nullable|in:Ya,Tidak',
             'sumber_info' => 'nullable|in:Media Sosial,Teman / Keluarga,Brosur,Internet,Lainnya',
->>>>>>> 63302ca2f03dc664f5ac888266b7fe9577bc099a:app/Http/Controllers/Transaksi/SPRController.php
         ], [
             'id_customer.required' => 'Customer wajib dipilih.',
             'nama.required' => 'Nama wajib diisi.',
@@ -467,18 +458,8 @@ class SPRController extends Controller
             'id_lokasi' => 'nullable|integer|exists:lokasi_kavling,id',
             'tahun_pembangunan' => 'nullable|integer|min:1900|max:2200',
             'id_rumah' => 'nullable|string|max:100',
-<<<<<<< HEAD:app/Http/Controllers/Transaksi/SPPRController.php
             'uang_muka_user' => 'nullable|integer|min:0',
             'sb_um' => 'nullable|integer|min:0',
-        ]);
-
-        $paymentComponents = $this->validatedPaymentComponents($request);
-
-        DB::transaction(function () use ($request, $sppr, $paymentComponents) {
-            $this->ensureSprAvailable($request->id_customer, $sppr->id_booking, $sppr->id, lock: true);
-=======
-            'uang_muka_user' => 'nullable|numeric',
-            'sb_um' => 'nullable|numeric',
             'nama_pasangan' => 'nullable|string|max:255',
             'nik_pasangan' => 'nullable|string|max:32',
             'no_hp_pasangan' => 'nullable|string|max:32',
@@ -502,9 +483,10 @@ class SPRController extends Controller
             'sumber_info' => 'nullable|in:Media Sosial,Teman / Keluarga,Brosur,Internet,Lainnya',
         ]);
 
-        DB::transaction(function () use ($request, $spr) {
+        $paymentComponents = $this->validatedPaymentComponents($request);
+
+        DB::transaction(function () use ($request, $spr, $paymentComponents) {
             $this->ensureSprAvailable($request->id_customer, $spr->id_booking, $spr->id, lock: true);
->>>>>>> 63302ca2f03dc664f5ac888266b7fe9577bc099a:app/Http/Controllers/Transaksi/SPRController.php
             $total = $this->hitungTotal($request);
     
             $spr->update([
@@ -711,11 +693,6 @@ class SPRController extends Controller
             $tutup(46.5, 81.7, 120, 5.0);
             $teks(46.9, 82.0, (string) $perumahan, 145);
         }
-<<<<<<< HEAD:app/Http/Controllers/Transaksi/SPPRController.php
-        $path = $template->save();
-        $this->appendPaymentComponentsToWord($path, $sppr->komponen_pembayaran ?? []);
-        return response()->download($path, 'SPR-' . $sppr->id . '.docx')->deleteFileAfterSend(true);
-=======
 
         $tipeRumah = $spr->type_luas_tanah
             ? explode('/', $spr->type_luas_tanah)[0]
@@ -815,7 +792,6 @@ class SPRController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="' . $filename . '"',
         ]);
->>>>>>> 63302ca2f03dc664f5ac888266b7fe9577bc099a:app/Http/Controllers/Transaksi/SPRController.php
     }
 
     private function appendPaymentComponentsToWord(string $path, array $components): void

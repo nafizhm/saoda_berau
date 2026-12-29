@@ -23,14 +23,14 @@ class BookingSprButtonTest extends AdminDashboardTestCase
             $table->integer('id_lokasi')->nullable();
             $table->integer('id_kavling')->nullable();
         });
-        Schema::create('sppr', function (Blueprint $table) {
+        Schema::create('spr', function (Blueprint $table) {
             $table->id();
             $table->integer('id_booking')->nullable();
             $table->string('nama')->nullable();
             $table->string('nik')->nullable();
         });
         DB::table('menu')->insert(['id' => 1, 'title' => 'Booking', 'route_name' => 'pengajuan-hold.index', 'kategori' => 'penjualan', 'lihat' => 1]);
-        DB::table('menu')->insert(['id' => 2, 'title' => 'SPR', 'route_name' => 'sppr.index', 'kategori' => 'penjualan', 'lihat' => 1, 'tambah' => 1]);
+        DB::table('menu')->insert(['id' => 2, 'title' => 'SPR', 'route_name' => 'spr.index', 'kategori' => 'penjualan', 'lihat' => 1, 'tambah' => 1]);
         DB::table('hak_akses')->insert(['id_user' => 1, 'id_menu' => 1, 'lihat' => 1]);
         DB::table('hak_akses')->insert(['id_user' => 1, 'id_menu' => 2, 'lihat' => 1, 'tambah' => 1]);
     }
@@ -48,8 +48,8 @@ class BookingSprButtonTest extends AdminDashboardTestCase
             ['id' => 2, 'nama_lengkap' => 'Budi', 'nik' => '222', 'stt_reg' => 2],
             ['id' => 3, 'nama_lengkap' => 'Cici', 'nik' => '333', 'stt_reg' => 2],
         ]);
-        DB::table('sppr')->insert(['id_booking' => 1, 'nama' => 'Nama Lama', 'nik' => null]);
-        DB::table('sppr')->insert(['id_booking' => null, 'nama' => '  BUDI  ', 'nik' => null]);
+        DB::table('spr')->insert(['id_booking' => 1, 'nama' => 'Nama Lama', 'nik' => null]);
+        DB::table('spr')->insert(['id_booking' => null, 'nama' => '  BUDI  ', 'nik' => null]);
 
         $actions = $this->bookingActions();
         $this->assertStringNotContainsString('Buat SPR', $actions[1]);
@@ -60,7 +60,7 @@ class BookingSprButtonTest extends AdminDashboardTestCase
     public function test_same_name_with_different_nik_keeps_create_button(): void
     {
         DB::table('pengajuan_hold')->insert(['id' => 1, 'nama_lengkap' => 'Budi', 'nik' => '444', 'stt_reg' => 2]);
-        DB::table('sppr')->insert(['nama' => 'Budi', 'nik' => '222']);
+        DB::table('spr')->insert(['nama' => 'Budi', 'nik' => '222']);
 
         $this->assertStringContainsString('Buat SPR', $this->bookingActions()[1]);
     }

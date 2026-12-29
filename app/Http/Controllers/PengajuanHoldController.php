@@ -17,7 +17,7 @@ use App\Models\PersyaratanLegal;
 use App\Models\Piutang;
 use App\Models\PengaturanMedia;
 use App\Models\ProgresListPenjualan;
-use App\Models\SPPR;
+use App\Models\SPR;
 use App\Models\UploudFile;
 use App\Support\KprSimulation;
 use App\Traits\LogAktivitasTrait;
@@ -49,7 +49,7 @@ class PengajuanHoldController extends Controller
             $canCreateSpr = $sprMenu && \App\Models\HakAkses::where('id_user', auth()->id())->where('id_menu', $sprMenu)->where('tambah', 1)->exists();
             $normalizeName = static fn ($name) => mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $name)));
             $normalizeNik = static fn ($nik) => preg_replace('/\D/', '', (string) $nik);
-            $existingSpr = $canCreateSpr ? SPPR::query()->get(['id_booking', 'nama', 'nik']) : collect();
+            $existingSpr = $canCreateSpr ? SPR::query()->get(['id_booking', 'nama', 'nik']) : collect();
             $sprBookingIds = $existingSpr->pluck('id_booking')->filter()->flip();
             $sprNiks = $existingSpr->pluck('nik')->map($normalizeNik)->filter()->flip();
             $sprByName = $existingSpr->filter(fn ($spr) => $normalizeName($spr->nama) !== '')
@@ -105,13 +105,8 @@ class PengajuanHoldController extends Controller
                         ));
 
                     $btn = '<div class="text-start">';
-<<<<<<< HEAD
                     if ($canCreateSpr && (int) $row->stt_reg === 2 && ! $hasSpr) {
-                        $btn .= '<a class="btn btn-success btn-xs mr-1" href="' . e(route('sppr.create', ['booking_id' => $row->id])) . '"><i class="fas fa-file-signature mr-1"></i>Buat SPR</a>';
-=======
-                    if ($canCreateSpr && (int) $row->stt_reg === 2) {
                         $btn .= '<a class="btn btn-success btn-xs mr-1" href="' . e(route('spr.create', ['booking_id' => $row->id])) . '"><i class="fas fa-file-signature mr-1"></i>Buat SPR</a>';
->>>>>>> 63302ca2f03dc664f5ac888266b7fe9577bc099a
                     }
 
                     if ($permissions['edit'] && $row->stt_reg != 2) {

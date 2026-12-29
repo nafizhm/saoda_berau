@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\KavlingPeta;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class SiteplanColors
 {
@@ -21,12 +22,13 @@ class SiteplanColors
         $bookings = DB::table('pengajuan_hold')->where('stt_reg', 1)->get(['id', 'id_kavling']);
         foreach ($bookings as $booking) { $this->stages[$booking->id_kavling] = 'booking'; }
         $bookingUnits = $bookings->pluck('id_kavling', 'id');
-        foreach (DB::table('spr')->whereNotNull('id_booking')->pluck('id_booking') as $id) {
+        $sprTable = Schema::hasTable('spr') ? 'spr' : 'sppr';
+        foreach (DB::table($sprTable)->whereNotNull('id_booking')->pluck('id_booking') as $id) {
             if (isset($bookingUnits[$id])) { $this->stages[$bookingUnits[$id]] = 'spr'; }
         }
         $customers = DB::table('customer')->where(fn ($query) => $query->where('stt_arsip', 0)->orWhereNull('stt_arsip'))->pluck('id_kavling', 'id');
         foreach ($customers as $unit) { $this->stages[$unit] ??= 'booking'; }
-        foreach (['spr' => 'spr', 'pemberkasan' => 'persyaratan_legal', 'bank' => 'wawancara'] as $stage => $table) {
+        foreach (['spr' => $sprTable, 'pemberkasan' => 'persyaratan_legal', 'bank' => 'wawancara'] as $stage => $table) {
             $query = DB::table($table);
             if ($stage === 'bank') { $query->where('status', 1); }
             foreach ($query->pluck('id_customer') as $id) {

@@ -300,18 +300,21 @@
                             use Illuminate\Support\Facades\Route as RouteFacade;
                             $allowedMenuIds = \App\Models\HakAkses::where('id_user', auth()->id())
                                 ->where('lihat', 1)->pluck('id_menu');
-<<<<<<< HEAD
-                            $navigationMenus = in_array(session('active_module'), ['pengaturan', 'master_data', 'keuangan', 'penjualan', 'legalitas', 'laporan'], true)
-                                ? \App\Models\Menu::whereIn('id', $allowedMenuIds)->where('kategori', session('active_module'))
+                            $routeName = RouteFacade::currentRouteName();
+                            $routeGroup = $routeName ? Str::before($routeName, '.') : null;
+                            $currentMenu = \App\Models\Menu::whereIn('id', $allowedMenuIds)
+                                ->where(fn ($query) => $query->where('route_name', $routeName)
+                                    ->orWhere('route_name', $routeGroup . '.index'))
+                                ->orderByRaw('CASE WHEN route_name = ? THEN 0 ELSE 1 END', [$routeName])
+                                ->first();
+                            $activeModule = $currentMenu?->kategori ?? session('active_module');
+                            if ($currentMenu && session('active_module') !== $activeModule) {
+                                session(['active_module' => $activeModule]);
+                            }
+                            $navigationMenus = $activeModule
+                                ? \App\Models\Menu::whereIn('id', $allowedMenuIds)->where('kategori', $activeModule)
                                     ->orderBy('urutan')->orderBy('id')->get()
                                 : collect();
-=======
-                            // Sidebar lengkap: semua menu yang diizinkan tampil sekaligus,
-                            // dikelompokkan per kategori/modul sesuai urutan modul di bawah.
-                            // Hak akses tetap menentukan menu mana yang muncul (lihat=1).
-                            $navigationMenus = \App\Models\Menu::whereIn('id', $allowedMenuIds)
-                                ->orderBy('urutan')->orderBy('id')->get();
->>>>>>> 63302ca2f03dc664f5ac888266b7fe9577bc099a
                             $navigationMenus = $navigationMenus->reject(fn ($menu) => in_array($menu->route_name, config('navigation.hidden_routes', []), true));
                             $menus = $navigationMenus->where('id_parent', 0);
                             $groupNavigation = config('navigation.groups', []);
@@ -342,7 +345,7 @@
                                     $menusByModule[$moduleKey] = $visible;
                                 }
                             }
-                            // Kategori di luar daftar (jika ada menu baru) tetap ditampilkan di akhir tanpa judul grup.
+                            // Kategori modul lain tidak ditampilkan di sidebar aktif.
                             $known = collect($moduleOrder);
                             $otherMenus = $menus->filter(fn ($m) => ! $known->contains($m->kategori) && $isVisibleMenu($m));
                             if ($otherMenus->isNotEmpty()) {
