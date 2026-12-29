@@ -6,11 +6,8 @@
 <main class="content-wrapper module-home {{ request()->routeIs('modul.index') ? 'module-home--full' : '' }}">
     <div class="module-home__inner">
         @if (request()->routeIs('modul.index'))
-            @php
-                $logo = \App\Models\PengaturanMedia::where('jenis_data', 'Logo Aplikasi')->where('stt_aktif', 1)->first();
-            @endphp
             <div class="module-home__logo">
-                <img src="{{ asset('config_media/'.($logo->nama_file ?? 'default.png')) }}" alt="Logo Aplikasi">
+                <img src="{{ $logoPath }}" alt="Logo Aplikasi">
             </div>
         @endif
         <div class="module-home__eyebrow">Ruang kerja Anda</div>

@@ -518,65 +518,126 @@ class PembayaranController extends Controller
 
     public function cetak($id)
     {
-        $pembayaran = Pemasukan::with(['customer', 'metode'])
+        $pembayaran = Pemasukan::with(['customer.kavling', 'customer.lokasi', 'metode', 'kategori', 'bank'])
             ->where('id', $id)
             ->where('keterangan', 'NOT LIKE', 'Biaya ganti nama%')
             ->firstOrFail();
 
         $nasabah = $pembayaran->customer;
-        $kavling = KavlingPeta::find($nasabah->id_kavling);
-        $backgroundPath = public_path('assets/img/kwitansi-pembayaran.jpg');
-        abort_unless(file_exists($backgroundPath), 500, 'Background kwitansi pembayaran tidak ditemukan.');
+        $kavling = $nasabah?->kavling;
+        // Background adalah render persis kwitansi-sel.pdf (200,38 x 91,37 mm).
+        // FPDI gratis tidak bisa membaca xref terkompresi PDF tersebut, jadi background
+        // dipakai sebagai gambar (sama persis tampilannya) lalu data ditimpa di atasnya.
+        // File template kwitansi-sel.pdf/.docx tidak diubah sama sekali.
+        $backgroundPath = public_path('templates/kwitansi-sel-bg.png');
+        if (! file_exists($backgroundPath)) {
+            $backgroundPath = public_path('templates/kwitansi-sel.pdf');
+        }
+        abort_unless(file_exists($backgroundPath), 500, 'Background kwitansi tidak ditemukan.');
 
-        // Lebar 21 cm dengan tinggi mengikuti rasio gambar, tanpa distorsi.
-        [$imageWidth, $imageHeight] = getimagesize($backgroundPath);
-        $width = 210;
-        $height = $width * $imageHeight / $imageWidth;
+        $width = 200.38;
+        $height = 91.37;
         $pdf = new TCPDF('L', 'mm', [$width, $height], true, 'UTF-8', false);
         $pdf->SetTitle('Kwitansi - ' . ($pembayaran->no_kwitansi ?? '-'));
-        $pdf->SetAuthor('Putra Anugerah Propertindo');
+        $pdf->SetAuthor('PT SAODA ENERGY LAND');
         $pdf->SetMargins(0, 0, 0);
         $pdf->SetAutoPageBreak(false, 0);
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->AddPage('L', [$width, $height]);
-        $pdf->Image($backgroundPath, 0, 0, $width, $height, 'JPG');
+        if (str_ends_with(strtolower($backgroundPath), '.pdf')) {
+            $pdf->setSourceFile($backgroundPath);
+            $tplId = $pdf->importPage(1);
+            $pdf->useTemplate($tplId, 0, 0, $width, $height);
+        } else {
+            $pdf->Image($backgroundPath, 0, 0, $width, $height, 'PNG');
+        }
+
         $pdf->SetTextColor(0, 0, 0);
         $pdf->setCellPaddings(0, 0, 0, 0);
 
-        $pdf->SetFont('times', 'B', 11);
-        $pdf->MultiCell(140, 6, $pembayaran->no_kwitansi ?? '-', 0, 'L', false, 1, 55, 6, true, 0, false, true, 7, 'M', true);
-        $pdf->SetFont('times', '', 12);
-        $pdf->MultiCell(115, 7, strtoupper($nasabah->nama_lengkap ?? '-'), 0, 'L', false, 1, 82, 12.5, true, 0, false, true, 7, 'M', true);
+        // Koordinat dalam mm di atas halaman 200,38 x 91,37 mm, dikalibrasi dari background:
+        // garis isian di y = 26,4 / 33,3 / 40,3 / 47,3 / 54,4 / 61,4 mm, area isian mulai x = 61,2 mm.
+        $tanggal = Carbon::parse($pembayaran->tanggal)->locale('id');
 
-        $pdf->SetFont('times', 'I', 11);
-        $pdf->MultiCell(115, 8, trim($this->terbilang($pembayaran->nominal)) . ' rupiah', 0, 'L', false, 1, 82, 21.5, true, 0, false, true, 8, 'M', true);
+        // Font overlay disamakan dengan teks cetak di background (sans/Helvetica),
+        // bukan Times, supaya tinggi dan baseline hurufnya menyatu dengan label cetak.
+        // Tanggal di kotak abu kanan atas (x 137,8-185,5 mm, y 10,3-15,0 mm), format dd-mm-yyyy.
+        $pdf->SetFont('helvetica', '', 10);
+        $pdf->MultiCell(47.7, 4.7, $tanggal->format('d-m-Y'), 0, 'R', false, 1, 137.8, 9.8, true, 0, false, true, 4.7, 'M', true);
 
-        $keterangan = trim($pembayaran->keterangan ?? '');
-        if ($keterangan === '') {
-            $keterangan = $pembayaran->keterangan_kategori ?: 'Pembayaran';
+        // No. Kwitansi tepat di bawah kotak TANGGAL, rata kanan sejajar tepi kanannya.
+        $pdf->SetFont('helvetica', 'B', 9.5);
+        $pdf->MultiCell(47.7, 4.7, $pembayaran->no_kwitansi ?? '-', 0, 'R', false, 1, 137.8, 16.4, true, 0, false, true, 4.7, 'M', true);
+
+        // Telah diterima dari (di antara garis 26,4 dan 33,3 mm)
+        $pdf->SetFont('helvetica', '', 11);
+        $pdf->MultiCell(118, 5.5, strtoupper($nasabah->nama_lengkap ?? '-'), 0, 'L', false, 1, 61.5, 20.3, true, 0, false, true, 5.5, 'M', true);
+
+        // Uang Sejumlah: nominal setelah label "Rp" yang sudah tercetak di background (x ~61-70 mm).
+        $pdf->SetFont('helvetica', 'B', 14);
+        $pdf->MultiCell(52, 5.5, number_format((float) $pembayaran->nominal, 0, ',', '.'), 0, 'L', false, 1, 67, 27.9, true, 0, false, true, 5.5, 'M', true);
+
+        // Terbilang (di antara garis 40,3 dan 47,3 mm)
+        $pdf->SetFont('helvetica', 'I', 10);
+        $pdf->MultiCell(118, 5.5, trim($this->terbilang($pembayaran->nominal)) . ' rupiah', 0, 'L', false, 1, 61.5, 35.3, true, 0, false, true, 5.5, 'M', true);
+
+        // Untuk Pembayaran: centang kategori + keterangan bila tersedia.
+        $this->tandaiKwitansiSel($pdf, $pembayaran);
+
+        // No. Rumah: Blok / No dari kavling (label Blok di x ~61 mm, No di x ~95 mm, baris 54,4-61,4 mm).
+        $blok = '-';
+        $noRumah = '-';
+        if ($kavling) {
+            $parts = explode('-', (string) ($kavling->kode_kavling ?? ''), 2);
+            $blok = $parts[0] !== '' ? $parts[0] : '-';
+            $noRumah = ($parts[1] ?? '') !== '' ? $parts[1] : '-';
         }
-        $pdf->SetFont('times', '', 11);
-        $pdf->MultiCell(115, 8, $keterangan, 0, 'L', false, 1, 82, 31.5, true, 0, false, true, 8, 'M', true);
-        $detailUnit = collect([
-            $kavling->nama_cluster ?? null,
-            $kavling ? 'Kavling ' . $kavling->kode_kavling : null,
-        ])->filter()->implode(' - ');
-        $pdf->MultiCell(144, 7, $detailUnit, 0, 'L', false, 1, 53, 39.5, true, 0, false, true, 7, 'M', true);
-
-        $pdf->SetFont('times', 'B', 14);
-        $pdf->MultiCell(43, 7, number_format($pembayaran->nominal, 0, ',', '.') . ',-', 0, 'C', false, 1, 62, 59, true, 0, false, true, 7, 'M', true);
-
-        $tanggal = Carbon::parse($pembayaran->tanggal)->locale('id')->translatedFormat('d F Y');
-        $pdf->SetFont('times', '', 10);
-        $pdf->SetXY(147, 54);
-        $pdf->Cell(50, 5, 'Kendari, ' . $tanggal, 0, 0, 'C');
+        $pdf->SetFont('helvetica', '', 11);
+        $pdf->MultiCell(16, 5.5, $blok, 0, 'L', false, 1, 71, 55.3, true, 0, false, true, 5.5, 'M', true);
+        $pdf->MultiCell(60, 5.5, $noRumah, 0, 'L', false, 1, 105, 55.3, true, 0, false, true, 5.5, 'M', true);
 
         $filename = 'Kwitansi-' . Str::slug($pembayaran->no_kwitansi ?: 'draft') . '.pdf';
         return response($pdf->Output($filename, 'S'), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="' . $filename . '"',
         ]);
+    }
+
+    /**
+     * Centang kotak pembayaran (Tunai/Non-tunai dan Booking Fee/Deposit/Uang Muka)
+     * pada background kwitansi-sel.pdf, memakai ikon centang yang sudah ada di proyek.
+     */
+    private function tandaiKwitansiSel($pdf, Pemasukan $pembayaran): void
+    {
+        $checkIcon = public_path('check-solid.png');
+        if (! file_exists($checkIcon)) {
+            return;
+        }
+
+        $jenis = strtoupper(trim((string) ($pembayaran->metode?->jenis_bayar ?? '')));
+        $isTunai = in_array($jenis, ['CASH', 'TUNAI'], true);
+        // Kotak Tunai / Non-tunai ada di baris "Telah diterima dari" (di antara garis 26,4-33,3 mm):
+        // terukur x 130,9-135,7 mm dan 161,5-166,3 mm.
+        $pdf->Image($checkIcon, $isTunai ? 131.0 : 161.6, 27.4, 4.2);
+
+        $namaKategori = strtoupper((string) ($pembayaran->kategori?->kategori ?? ''));
+        $keteranganKategori = strtoupper((string) ($pembayaran->keterangan_kategori ?? ''));
+        $teksKategori = $namaKategori . ' ' . $keteranganKategori;
+        $isDeposit = str_contains($teksKategori, 'DEPOSIT');
+        $isUangMuka = str_contains($teksKategori, 'UANG MUKA')
+            || str_contains($teksKategori, 'DP')
+            || str_contains($teksKategori, 'CICILAN');
+
+        // Kotak Booking Fee / Deposit / Uang Muka di baris "Untuk Pembayaran"
+        // (di antara garis 47,3-54,4 mm): x terukur 61,2 / 94,7 / 120,5 mm (+ kotak ke-4 di 152,4 mm dibiarkan kosong).
+        if ($isDeposit) {
+            $pdf->Image($checkIcon, 94.8, 48.9, 4.2);
+        } elseif ($isUangMuka) {
+            $pdf->Image($checkIcon, 120.6, 48.9, 4.2);
+        } else {
+            $pdf->Image($checkIcon, 61.3, 48.9, 4.2);
+        }
     }
 
     private function terbilang($angka)

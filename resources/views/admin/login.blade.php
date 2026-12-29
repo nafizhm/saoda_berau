@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="csrf-token" content="{{ csrf_token() }}">
   @php
-      $logo = \App\Models\PengaturanMedia::where('jenis_data', 'Logo Login')->first();
       $konfigurasi = \App\Models\PengaturanProfil::first();
       $icon = \App\Models\PengaturanMedia::where('jenis_data', 'fav icon')->where('stt_aktif', 1)->first();
       $faviconPath = $icon && $icon->nama_file ? asset('config_media/' . $icon->nama_file) : asset('default/favicon.ico');
@@ -96,15 +95,7 @@
   <main class="page">
     <section class="login-card">
       <div class="logo" aria-hidden="true">
-        @if ($logo && $logo->nama_file)
-          <img src="{{ asset('config_media/' . $logo->nama_file) }}" alt="{{ $konfigurasi->nama_perusahaan ?? 'Logo' }}">
-        @else
-          <svg viewBox="0 0 180 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M23 85L89 28l68 57" stroke="#c99a45" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M52 77v-34h25v34M102 77V48h25v29" stroke="#d8ac5b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M26 93c31-14 87-14 127 0" stroke="#c99a45" stroke-width="7" stroke-linecap="round"/>
-          </svg>
-        @endif
+        <img src="{{ $logoPath }}" alt="{{ $konfigurasi->nama_perusahaan ?? 'Logo' }}">
       </div>
       <p class="brand-small">Manajemen Penjualan</p>
       <h1>{{ $konfigurasi->nama_perusahaan ?? 'PERUMAHAN' }}</h1>

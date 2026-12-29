@@ -46,7 +46,7 @@ use App\Http\Controllers\Transaksi\AccBankController;
 use App\Http\Controllers\Transaksi\AkadController;
 use App\Http\Controllers\Transaksi\BastController;
 use App\Http\Controllers\Transaksi\GantiNamaController;
-use App\Http\Controllers\Transaksi\SPPRController;
+use App\Http\Controllers\Transaksi\SPRController;
 use App\Http\Controllers\Transaksi\PembelianCancelController;
 use App\Http\Controllers\Transaksi\PindahUnitController;
 use App\Http\Controllers\Transaksi\PPJBController;
@@ -262,10 +262,9 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('ganti-nama', GantiNamaController::class);
         Route::get('ganti-nama/{id}/get-customer', [GantiNamaController::class, 'getCustomer'])->name('ganti-nama.get-customer');
 
-        Route::resource('sppr', SPPRController::class);
-        Route::get('sppr/{id}/cetak', [SPPRController::class, 'cetak'])->name('sppr.cetak');
-        Route::get('sppr/{id}/word', [SPPRController::class, 'word'])->name('sppr.word');
-        Route::get('sppr/get-customer-detail/{id}', [SPPRController::class, 'getCustomerDetail'])->name('sppr.get-customer-detail');
+        Route::resource('spr', SPRController::class);
+        Route::get('spr/{id}/pdf', [SPRController::class, 'cetakPdf'])->name('spr.pdf');
+        Route::get('spr/get-customer-detail/{id}', [SPRController::class, 'getCustomerDetail'])->name('spr.get-customer-detail');
     });
 
     Route::prefix('admin/customer')->group(function () {

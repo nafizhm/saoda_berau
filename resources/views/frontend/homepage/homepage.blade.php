@@ -51,11 +51,7 @@
             </ul>
 
             <div class="custom-navbar-logo">
-                @if ($logo && $logo->nama_file)
-                    <img src="{{ asset('assets/konten/' . $logo->nama_file) }}" alt="Logo">
-                @else
-                    <img src="{{ asset('default/logo.png') }}" alt="Default Logo">
-                @endif
+                <img src="{{ $logoPath }}" alt="Logo">
             </div>
 
             <ul class="custom-navbar-right">

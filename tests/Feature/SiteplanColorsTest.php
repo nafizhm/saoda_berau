@@ -20,7 +20,7 @@ class SiteplanColorsTest extends TestCase
             'progres_list_penjualan' => ['stage_key', 'status_progres', 'warna', 'urutan'],
             'pengajuan_hold' => ['id_kavling', 'stt_reg'],
             'customer' => ['id_kavling', 'stt_arsip', 'jenis_pembelian'],
-            'sppr' => ['id_customer', 'id_booking'],
+            'spr' => ['id_customer', 'id_booking'],
             'persyaratan_legal' => ['id_customer'],
             'wawancara' => ['id_customer', 'status'],
             'wawancara_sp3k' => ['id_wawancara', 'status'],
@@ -50,7 +50,7 @@ class SiteplanColorsTest extends TestCase
     {
         DB::table('pengajuan_hold')->insert(['id' => 1, 'id_kavling' => 1, 'stt_reg' => 1]);
         $this->assertSame('booking', (new SiteplanColors)->stageFor($this->unit(1)));
-        DB::table('sppr')->insert(['id_booking' => 1]);
+        DB::table('spr')->insert(['id_booking' => 1]);
         $this->assertSame('spr', (new SiteplanColors)->stageFor($this->unit(1)));
         DB::table('customer')->insert(['id' => 1, 'id_kavling' => 1, 'stt_arsip' => 0]);
         DB::table('persyaratan_legal')->insert(['id_customer' => 1]);

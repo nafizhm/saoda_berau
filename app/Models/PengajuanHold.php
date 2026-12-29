@@ -57,7 +57,7 @@ class PengajuanHold extends Model
         'id_bank',
         'id_metode_bayar',
         'file_bukti',
-        'file_sppr',
+        'file_spr',
         'berkas_booking',
         'id_marketing',
         'id_lokasi',

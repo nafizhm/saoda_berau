@@ -236,7 +236,33 @@
                                         <span class="input-group-text">Rp.</span>
                                     </div>
                                     <input name="booking_fee" id="booking_fee" class="form-control format-number"
-                                        type="text">
+                                        type="text" value="{{ number_format(\App\Support\KprSimulation::BOOKING_FEE, 0, ',', '.') }}">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="kpr-simulasi-container" style="display:none;">
+                            <div class="form-group row">
+                                <label class="control-label col-sm-3">Uang Muka (DP)</label>
+                                <div class="col-sm-4">
+                                    <div class="input-group">
+                                        <div class="input-group-prepend"><span class="input-group-text">Rp.</span></div>
+                                        <input name="dp_kpr" id="dp_kpr" class="form-control format-number" type="text" value="{{ number_format(\App\Support\KprSimulation::UANG_MUKA, 0, ',', '.') }}">
+                                    </div>
+                                    <small class="text-muted">Subsidi uang muka Rp{{ number_format(\App\Support\KprSimulation::SUBSIDI_UANG_MUKA, 0, ',', '.') }} · Plafond Rp{{ number_format(\App\Support\KprSimulation::PLAFOND, 0, ',', '.') }}</small>
+                                </div>
+                            </div>
+                            <div class="form-group row">
+                                <label class="control-label col-sm-3">Tenor KPR</label>
+                                <div class="col-sm-4">
+                                    <select name="lama_cicilan_kpr" id="lama_cicilan_kpr" class="form-control">
+                                        <option value="">Pilih Tenor</option>
+                                        @foreach (\App\Support\KprSimulation::TABLE as $bulan => $cicilan)
+                                            <option value="{{ $bulan }}">{{ intdiv($bulan, 12) }} Tahun — Rp{{ number_format($cicilan, 0, ',', '.') }}/bln</option>
+                                        @endforeach
+                                    </select>
+                                    <input type="hidden" name="cicilan_kpr" id="cicilan_kpr" value="">
+                                    <small class="text-muted" id="cicilan-kpr-info"></small>
                                 </div>
                             </div>
                         </div>
@@ -440,6 +466,9 @@
                     $('#id_marketing').val(data.id_marketing).trigger('change');
                     $('#jenis_pembelian').val(data.jenis_pembelian).trigger('change');
                     $('#jenis_perumahan').val(data.jenis_perumahan).trigger('change');
+                    $('#dp_kpr').val(data.dp_kpr ? formatNumber(data.dp_kpr) : '{{ number_format(\App\Support\KprSimulation::UANG_MUKA, 0, ',', '.') }}');
+                    $('#lama_cicilan_kpr').val(data.lama_cicilan_kpr || '');
+                    syncCicilanKpr();
 
                     $('#modalForm').modal('show');
 
@@ -535,6 +564,22 @@
             });
         });
 
+        const kprTableAdmin = @json(\App\Support\KprSimulation::TABLE);
+
+        function syncCicilanKpr() {
+            const lama = parseInt($('#lama_cicilan_kpr').val(), 10);
+            const cicilan = kprTableAdmin[lama];
+            $('#cicilan_kpr').val(cicilan || '');
+            $('#cicilan-kpr-info').text(cicilan ? 'Cicilan: Rp' + cicilan.toLocaleString('id-ID') + '/bulan' : '');
+        }
+
+        $('#lama_cicilan_kpr').on('change', syncCicilanKpr);
+
+        $(document).on('change', '#jenis_pembelian, #jenis_perumahan', function() {
+            const isKprSubsidi = $('#jenis_pembelian').val() === 'KPR' && $('#jenis_perumahan').val() === 'Subsidi';
+            $('#kpr-simulasi-container').toggle(isKprSubsidi);
+        });
+
         $('#modalForm').on('hidden.bs.modal', function() {
             isEditMode = false;
             $('#formData')[0].reset();
@@ -547,6 +592,12 @@
             $('.id_marketing').val('').trigger('change');
             $('.jenis_perumahan').val('').trigger('change');
             $('.jenis_pembelian').val('').trigger('change');
+            $('#kpr-simulasi-container').hide();
+            $('#dp_kpr').val('{{ number_format(\App\Support\KprSimulation::UANG_MUKA, 0, ',', '.') }}');
+            $('#lama_cicilan_kpr').val('');
+            $('#cicilan_kpr').val('');
+            $('#cicilan-kpr-info').text('');
+            $('#booking_fee').val('{{ number_format(\App\Support\KprSimulation::BOOKING_FEE, 0, ',', '.') }}');
             $('.is-invalid').removeClass('is-invalid');
             $('.invalid-feedback').remove();
 

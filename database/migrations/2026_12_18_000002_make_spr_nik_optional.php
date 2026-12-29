@@ -8,7 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('sppr', function (Blueprint $table) {
+        // Tabel lama bernama `sppr` sebelum rename ke `spr`.
+        $table = Schema::hasTable('spr') ? 'spr' : 'sppr';
+        Schema::table($table, function (Blueprint $table) {
             $table->string('nik', 20)->nullable()->change();
         });
     }
@@ -16,8 +18,9 @@ return new class extends Migration
     public function down(): void
     {
         // Keep existing SPR records with no NIK when reverting this migration.
-        \Illuminate\Support\Facades\DB::table('sppr')->whereNull('nik')->update(['nik' => '']);
-        Schema::table('sppr', function (Blueprint $table) {
+        $tableName = Schema::hasTable('spr') ? 'spr' : 'sppr';
+        \Illuminate\Support\Facades\DB::table($tableName)->whereNull('nik')->update(['nik' => '']);
+        Schema::table($tableName, function (Blueprint $table) {
             $table->string('nik', 20)->nullable(false)->change();
         });
     }

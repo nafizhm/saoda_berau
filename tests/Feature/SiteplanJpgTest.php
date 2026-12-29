@@ -26,7 +26,7 @@ class SiteplanJpgTest extends TestCase
             'customer' => ['id_kavling', 'stt_arsip'],
             'siteplan_color_settings' => ['mode', 'ready_color', 'process_color', 'sold_color'],
             'progres_list_penjualan' => ['stage_key', 'status_progres', 'warna', 'urutan'],
-            'sppr' => ['id_customer', 'id_booking'],
+            'spr' => ['id_customer', 'id_booking'],
             'persyaratan_legal' => ['id_customer'],
             'wawancara' => ['id_customer', 'status'],
             'wawancara_sp3k' => ['id_wawancara', 'status'],

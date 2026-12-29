@@ -3,9 +3,6 @@
 @php
     $konfigurasi = \App\Models\PengaturanProfil::first();
     $company = $konfigurasi->nama_perusahaan ?? 'Hunian Anda';
-    $logo = \App\Models\PengaturanMedia::where('jenis_data', 'Logo Login')->first();
-    $logoPath = $logo && $logo->nama_file && is_file(public_path('config_media/' . $logo->nama_file))
-        ? asset('config_media/' . $logo->nama_file) : asset('default/logo.png');
     $preview = request()->boolean('preview');
     $hasBooking = session()->has('nama');
     $nama = $preview ? 'Andi Pratama' : session('nama', '—');

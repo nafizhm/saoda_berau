@@ -37,6 +37,15 @@ class KomponenBiayaSeeder extends Seeder
                 'aktif'      => true,
                 'satuan'     => 'Rp',
             ],
+            [
+                'kode_unik'  => 'biaya_akad',
+                'nama'       => 'Biaya Akad',
+                'deskripsi'  => 'Biaya akad KPR subsidi',
+                'urutan'     => 4,
+                'wajib'      => false,
+                'aktif'      => true,
+                'satuan'     => 'Rp',
+            ],
         ];
 
         foreach ($data as $item) {

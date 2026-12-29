@@ -422,15 +422,11 @@
 
 @section('content')
     <div class="booking-container">
-        @php
-            $logo = \App\Models\PengaturanMedia::where('jenis_data', 'Logo Login')->where('stt_aktif', 1)->first();
-        @endphp
-
         <section class="content">
             <div class="booking-card">
                 <div class="booking-header">
                     <div class="booking-logo">
-                        <img src="{{ asset('config_media/' . ($logo->nama_file ?? 'default.png')) }}" alt="Logo Login">
+                        <img src="{{ $logoPath }}" alt="Logo">
                     </div>
                     <h4 class="fw-bold">Form Data Customer (Booking)</h4>
                      <div class="mt-2 text-center">
@@ -686,7 +682,33 @@
                                                 <span class="input-group-text">Rp.</span>
                                             </div>
                                             <input name="booking_fee" id="booking_fee" class="form-control format-number"
-                                                type="text">
+                                                type="text" value="{{ number_format(\App\Support\KprSimulation::BOOKING_FEE, 0, ',', '.') }}">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="kpr-simulasi-container" style="display:none;">
+                                    <div class="form-group row">
+                                        <label class="control-label col-sm-3">Uang Muka (DP)</label>
+                                        <div class="col-sm-4">
+                                            <div class="input-group">
+                                                <div class="input-group-prepend"><span class="input-group-text">Rp.</span></div>
+                                                <input name="dp_kpr" id="dp_kpr" class="form-control format-number" type="text" value="{{ number_format(\App\Support\KprSimulation::UANG_MUKA, 0, ',', '.') }}">
+                                            </div>
+                                            <small class="text-muted">Subsidi uang muka Rp{{ number_format(\App\Support\KprSimulation::SUBSIDI_UANG_MUKA, 0, ',', '.') }} · Plafond Rp{{ number_format(\App\Support\KprSimulation::PLAFOND, 0, ',', '.') }}</small>
+                                        </div>
+                                    </div>
+                                    <div class="form-group row">
+                                        <label class="control-label col-sm-3">Tenor KPR</label>
+                                        <div class="col-sm-4">
+                                            <select name="lama_cicilan_kpr" id="lama_cicilan_kpr" class="form-control">
+                                                <option value="">Pilih Tenor</option>
+                                                @foreach (\App\Support\KprSimulation::TABLE as $bulan => $cicilan)
+                                                    <option value="{{ $bulan }}">{{ intdiv($bulan, 12) }} Tahun — Rp{{ number_format($cicilan, 0, ',', '.') }}/bln</option>
+                                                @endforeach
+                                            </select>
+                                            <input type="hidden" name="cicilan_kpr" id="cicilan_kpr" value="">
+                                            <small class="text-muted" id="cicilan-kpr-info"></small>
                                         </div>
                                     </div>
                                 </div>
@@ -751,6 +773,22 @@
             let nilai = $(this).val();
             let terformat = formatAngkaRibuan(nilai);
             $(this).val(terformat);
+        });
+
+        const kprTableFront = @json(\App\Support\KprSimulation::TABLE);
+
+        function syncCicilanKprFront() {
+            const lama = parseInt($('#lama_cicilan_kpr').val(), 10);
+            const cicilan = kprTableFront[lama];
+            $('#cicilan_kpr').val(cicilan || '');
+            $('#cicilan-kpr-info').text(cicilan ? 'Cicilan: Rp' + cicilan.toLocaleString('id-ID') + '/bulan' : '');
+        }
+
+        $(document).on('change', '#lama_cicilan_kpr', syncCicilanKprFront);
+
+        $(document).on('change', '#jenis_pembelian, #jenis_perumahan', function() {
+            const isKprSubsidi = $('#jenis_pembelian').val() === 'KPR' && $('#jenis_perumahan').val() === 'Subsidi';
+            $('#kpr-simulasi-container').toggle(isKprSubsidi);
         });
 
         function handleFileChange(input, previewId) {

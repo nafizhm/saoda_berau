@@ -70,7 +70,7 @@ class BerandaPeriodTest extends TestCase
             'bank_kpr' => ['nama'],
             'akad' => [],
             'detail_akad' => ['id_akad', 'id_customer', 'status'],
-            'sppr' => ['id_customer'],
+            'spr' => ['id_customer'],
             'persyaratan_legal' => ['id_customer'],
             'ppjb' => ['id_customer'],
             'bast' => ['id_customer'],
@@ -94,7 +94,7 @@ class BerandaPeriodTest extends TestCase
             DB::table('wawancara')->insert(['id' => $id, 'id_customer' => $id, 'status' => 1]);
             DB::table('akad')->insert(['id' => $id]);
             DB::table('detail_akad')->insert(['id_akad' => $id, 'id_customer' => $id]);
-            foreach (['sppr', 'ppjb', 'bast'] as $table) DB::table($table)->insert(['id_customer' => $id]);
+            foreach (['spr', 'ppjb', 'bast'] as $table) DB::table($table)->insert(['id_customer' => $id]);
             DB::table('wawancara_sp3k')->insert(['id_wawancara' => $id, 'id_bank_kpr' => 1, 'status' => 1]);
         }
         foreach ([6 => '2026-10-31', 7 => '2026-09-30'] as $id => $date) {
@@ -121,7 +121,7 @@ class BerandaPeriodTest extends TestCase
                 $this->assertEquals($data[$key]->toArray(), $reportData[$key]->toArray());
             }
             foreach (['wawancara', 'acc_bank', 'akad'] as $key) $this->assertSame($expected, $data['pipelineCounts'][$key]);
-            foreach (['sppr', 'wawancara', 'acc_bank', 'ppjb', 'akad', 'bast'] as $key) $this->assertEquals($expected, $data['projectTotals'][$key]);
+            foreach (['spr', 'wawancara', 'acc_bank', 'ppjb', 'akad', 'bast'] as $key) $this->assertEquals($expected, $data['projectTotals'][$key]);
             $this->assertSame(7, $data['summaryMetrics']['total_unit']);
             $this->assertSame($expected, $data['marketingStats'][0]['jumlah']);
             $this->assertSame($expected, $data['bankStats'][0]['jumlah']);

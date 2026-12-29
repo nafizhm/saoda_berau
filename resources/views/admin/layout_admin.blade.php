@@ -272,14 +272,10 @@
         </nav>
         <aside class="main-sidebar sidebar-dark-primary elevation-4">
             <!-- Brand Logo -->
-            @php
-                $logo = \App\Models\PengaturanMedia::where('jenis_data', 'Logo Aplikasi')->where('stt_aktif', 1)->first();
-            @endphp
-
             <a href="{{ route('modul.index') }}" id="open-module-picker" aria-label="Buka pilihan modul" aria-haspopup="dialog"
                 class="brand-link d-flex flex-column align-items-center justify-content-center text-center py-2"
                 style="text-decoration: none;">
-                <img src="{{ asset('config_media/' . ($logo->nama_file ?? 'default.png')) }}" alt="Logo Aplikasi"
+                <img src="{{ $logoPath }}" alt="Logo Aplikasi"
                     class="brand-image">
                 @php
                     $konfigurasi = \App\Models\PengaturanProfil::first();
@@ -304,18 +300,63 @@
                             use Illuminate\Support\Facades\Route as RouteFacade;
                             $allowedMenuIds = \App\Models\HakAkses::where('id_user', auth()->id())
                                 ->where('lihat', 1)->pluck('id_menu');
+<<<<<<< HEAD
                             $navigationMenus = in_array(session('active_module'), ['pengaturan', 'master_data', 'keuangan', 'penjualan', 'legalitas', 'laporan'], true)
                                 ? \App\Models\Menu::whereIn('id', $allowedMenuIds)->where('kategori', session('active_module'))
                                     ->orderBy('urutan')->orderBy('id')->get()
                                 : collect();
+=======
+                            // Sidebar lengkap: semua menu yang diizinkan tampil sekaligus,
+                            // dikelompokkan per kategori/modul sesuai urutan modul di bawah.
+                            // Hak akses tetap menentukan menu mana yang muncul (lihat=1).
+                            $navigationMenus = \App\Models\Menu::whereIn('id', $allowedMenuIds)
+                                ->orderBy('urutan')->orderBy('id')->get();
+>>>>>>> 63302ca2f03dc664f5ac888266b7fe9577bc099a
                             $navigationMenus = $navigationMenus->reject(fn ($menu) => in_array($menu->route_name, config('navigation.hidden_routes', []), true));
                             $menus = $navigationMenus->where('id_parent', 0);
                             $groupNavigation = config('navigation.groups', []);
                             $routeNavigation = config('navigation.routes', []);
+                            $moduleOrder = ['penjualan', 'keuangan', 'proyek', 'legalitas', 'material', 'laporan', 'master_data', 'pengaturan'];
+                            $moduleLabels = [
+                                'penjualan' => 'Penjualan',
+                                'keuangan' => 'Keuangan',
+                                'proyek' => 'Proyek',
+                                'legalitas' => 'Legalitas',
+                                'material' => 'Material',
+                                'laporan' => 'Laporan',
+                                'master_data' => 'Master Data',
+                                'pengaturan' => 'Pengaturan',
+                            ];
+                            // Grup yang punya route langsung tetap tampil seperti biasa;
+                            // grup hanya dipakai sebagai judul pemisah antar modul.
+                            // Item beranak selalu tampil (menu-item yang memutuskan render/treeview-nya),
+                            // item daun tanpa route valid disembunyikan seperti perilaku lama.
+                            $isVisibleMenu = function ($m) use ($navigationMenus) {
+                                return $navigationMenus->where('id_parent', $m->id)->isNotEmpty()
+                                    || ($m->route_name && \Illuminate\Support\Facades\Route::has($m->route_name));
+                            };
+                            $menusByModule = [];
+                            foreach ($moduleOrder as $moduleKey) {
+                                $visible = $menus->where('kategori', $moduleKey)->filter($isVisibleMenu);
+                                if ($visible->isNotEmpty()) {
+                                    $menusByModule[$moduleKey] = $visible;
+                                }
+                            }
+                            // Kategori di luar daftar (jika ada menu baru) tetap ditampilkan di akhir tanpa judul grup.
+                            $known = collect($moduleOrder);
+                            $otherMenus = $menus->filter(fn ($m) => ! $known->contains($m->kategori) && $isVisibleMenu($m));
+                            if ($otherMenus->isNotEmpty()) {
+                                $menusByModule['__lainnya'] = $otherMenus;
+                            }
                         @endphp
 
-                        @foreach ($menus as $menu)
-                            @include('admin.partials.menu-item', ['item' => $menu, 'depth' => 0, 'trail' => []])
+                        @foreach ($menusByModule as $moduleKey => $moduleMenus)
+                            @if (isset($moduleLabels[$moduleKey]))
+                                <li class="nav-header text-uppercase" style="font-size:11px; letter-spacing:.5px; padding: 12px 16px 4px;">{{ $moduleLabels[$moduleKey] }}</li>
+                            @endif
+                            @foreach ($moduleMenus as $menu)
+                                @include('admin.partials.menu-item', ['item' => $menu, 'depth' => 0, 'trail' => [], 'navigationMenus' => $navigationMenus])
+                            @endforeach
                         @endforeach
                         <form id="logout-form" action="{{ route('admin.logout') }}" method="POST"
                             style="display: none;">

@@ -372,7 +372,6 @@ class KontenController extends Controller
             ->whereRaw('LENGTH(artikel) > 20')
             ->get();
         $footer   = Konten::where('jenis_content', 7)->get();
-        $logo     = Konten::where('jenis_content', '9')->first();
         $navItems = Konten::where('jenis_content', '8')->get();
 
         $beranda   = Konten::where('jenis_content', 1)->first();
@@ -390,7 +389,6 @@ class KontenController extends Controller
             'facilities',
             'footer',
             'navItems',
-            'logo',
             'progres',
             'beranda',
             'fasilitas',
@@ -403,14 +401,11 @@ class KontenController extends Controller
     {
         $marketing = MarketingOffline::get();
 
-
-        $logo     = Konten::where('jenis_content', '9')->first();
         $footer   = Konten::where('jenis_content', 7)->get();
         $tertiaryContent  = Konten::where('jenis_content', 5)->first();
 
 
         return view('frontend.homepage.marketing', compact(
-            'logo',
             'footer',
             'tertiaryContent',
             'marketing',
@@ -421,14 +416,10 @@ class KontenController extends Controller
     {
         $aboutUs = Konten::where('jenis_content', 2)->first();
 
-
-        $logo     = Konten::where('jenis_content', '9')->first();
         $footer   = Konten::where('jenis_content', 7)->get();
         $tertiaryContent  = Konten::where('jenis_content', 5)->first();
 
-
         return view('frontend.homepage.aboutUs', compact(
-            'logo',
             'footer',
             'tertiaryContent',
             'aboutUs',
@@ -438,14 +429,12 @@ class KontenController extends Controller
     public function progres()
     {
         $progres = Konten::where('jenis_content', 10)->first();
-        $logo     = Konten::where('jenis_content', '9')->first();
         $footer   = Konten::where('jenis_content', 7)->get();
         $tertiaryContent  = Konten::where('jenis_content', 5)->first();
 
         $lokasiKavling = LokasiKavling::withCount('kavlingPeta')->get();
 
         return view('frontend.homepage.kavling', compact(
-            'logo',
             'footer',
             'tertiaryContent',
             'lokasiKavling',

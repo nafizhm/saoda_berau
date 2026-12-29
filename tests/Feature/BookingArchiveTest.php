@@ -20,14 +20,14 @@ class BookingArchiveTest extends TestCase
             'pengajuan_hold' => ['nama_lengkap', 'no_telp', 'id_kavling', 'id_lokasi', 'id_marketing', 'stt_reg'],
             'kavling_peta' => [], 'lokasi_kavling' => [], 'marketing_offline' => [],
             'pengajuan_hold_tempo' => ['id_pengajuan_hold'],
-            'sppr' => ['id_booking', 'nama'],
+            'spr' => ['id_booking', 'nama'],
             'log_aktivitas_pengguna' => ['id_user', 'user_name', 'aktivitas'],
         ] as $name => $columns) {
             Schema::create($name, function (Blueprint $table) use ($columns, $name) {
                 $table->id();
                 foreach ($columns as $column) { $table->string($column)->nullable(); }
                 if ($name === 'pengajuan_hold') { $table->boolean('is_archived')->default(false); }
-                if ($name === 'sppr') { $table->timestamps(); }
+                if ($name === 'spr') { $table->timestamps(); }
             });
         }
         DB::table('menu')->insert(['id' => 1, 'route_name' => 'pengajuan-hold.index']);
@@ -64,12 +64,12 @@ class BookingArchiveTest extends TestCase
         $this->deleteJson(route('pengajuan-hold.destroy', 1))->assertUnprocessable();
         $this->postJson(route('pengajuan-hold.archive', 1))->assertOk();
         DB::table('pengajuan_hold_tempo')->insert(['id_pengajuan_hold' => 1]);
-        DB::table('sppr')->insert(['id_booking' => 1, 'nama' => 'SPR tersimpan']);
+        DB::table('spr')->insert(['id_booking' => 1, 'nama' => 'SPR tersimpan']);
         $this->mock(BookingAttachments::class)->shouldReceive('files')->once()->andReturn([]);
         $this->deleteJson(route('pengajuan-hold.destroy', 1))->assertOk();
         $this->assertDatabaseMissing('pengajuan_hold', ['id' => 1]);
         $this->assertDatabaseMissing('pengajuan_hold_tempo', ['id_pengajuan_hold' => 1]);
-        $this->assertDatabaseHas('sppr', ['nama' => 'SPR tersimpan', 'id_booking' => null]);
+        $this->assertDatabaseHas('spr', ['nama' => 'SPR tersimpan', 'id_booking' => null]);
     }
 
     public function test_archive_and_delete_require_permission(): void
