@@ -67,13 +67,17 @@ return new class extends Migration
                 foreach ($rows as $row) {
                     $existing = json_decode($row->rincian_biaya ?? 'null', true);
                     $existing = is_array($existing) ? $existing : [];
-                    $items = collect($existing)->keyBy('nama');
+                    // Cocokkan nama komponen tanpa peduli huruf besar/kecil,
+                    // mis. data lama "HARGA RUMAH" harus diganti, bukan diduplikasi.
+                    $items = collect($existing)->keyBy(
+                        fn ($item) => mb_strtolower(trim((string) ($item['nama'] ?? '')))
+                    );
 
-                    $items->put('Harga Rumah', [
+                    $items->put('harga rumah', [
                         'nama'  => 'Harga Rumah',
                         'nilai' => KprSimulation::HARGA_RUMAH,
                     ]);
-                    $items->put('Biaya Akad', [
+                    $items->put('biaya akad', [
                         'nama'  => 'Biaya Akad',
                         'nilai' => KprSimulation::BIAYA_AKAD,
                     ]);
@@ -82,8 +86,9 @@ return new class extends Migration
                     $ordered = [];
                     foreach ($existing as $item) {
                         $nama = $item['nama'] ?? null;
-                        if ($nama && $items->has($nama)) {
-                            $ordered[] = $items->pull($nama);
+                        $key  = mb_strtolower(trim((string) $nama));
+                        if ($nama !== null && $items->has($key)) {
+                            $ordered[] = $items->pull($key);
                         }
                     }
                     $ordered = array_merge($ordered, $items->values()->all());
