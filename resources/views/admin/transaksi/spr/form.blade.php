@@ -118,103 +118,89 @@
                     <div class="col-sm-8" id="payment-component-balance" aria-live="polite"></div>
                 </div>
                 <hr>
-                <h6 class="font-weight-bold mb-3">Data Pasangan</h6>
+                {{-- Rincian Pekerjaan & Penghasilan: diisi saat Booking
+                     (frontend), di sini read-only. Nilai diambil dari
+                     booking (saat buat dari booking) / tersimpan (saat edit),
+                     bukan dari isian halaman SPR. --}}
+                @php
+                    $fin = fn ($field) => $spr?->$field ?? ($bookingData[$field] ?? null);
+                    $finText = function ($field) use ($fin) {
+                        $v = $fin($field);
+                        return ($v === null || $v === '') ? '-' : $v;
+                    };
+                    $finRupiah = function ($field) use ($fin) {
+                        $v = $fin($field);
+                        return ($v === null || $v === '') ? '-' : 'Rp ' . number_format((int) $v, 0, ',', '.');
+                    };
+                    $finTahun = fn ($field) => ($fin($field) === null || $fin($field) === '') ? '-' : $fin($field) . ' Tahun';
+                    $finBulan = fn ($field) => ($fin($field) === null || $fin($field) === '') ? '-' : $fin($field) . ' Bulan';
+                @endphp
+                <h6 class="font-weight-bold mb-3">Data Pasangan <span class="badge badge-secondary">dari Booking</span></h6>
                 @foreach (['nama_pasangan' => 'Nama Pasangan', 'nik_pasangan' => 'NIK Pasangan', 'no_hp_pasangan' => 'No. HP Pasangan', 'pekerjaan_pasangan' => 'Pekerjaan Pasangan'] as $field => $label)
                     <div class="form-group row">
-                        <label for="{{ $field }}" class="col-sm-3 col-form-label">{{ $label }}</label>
-                        <div class="col-sm-8">
-                            <input type="text" name="{{ $field }}" id="{{ $field }}" class="form-control" value="{{ $spr?->$field ?? ($bookingData[$field] ?? '') }}">
-                        </div>
+                        <label class="col-sm-3 col-form-label">{{ $label }}</label>
+                        <div class="col-sm-8"><span class="form-control-plaintext">{{ $finText($field) }}</span></div>
                     </div>
                 @endforeach
                 <hr>
-                <h6 class="font-weight-bold mb-3">Rincian Pekerjaan &amp; Penghasilan Pemohon</h6>
+                <h6 class="font-weight-bold mb-3">Rincian Pekerjaan &amp; Penghasilan Pemohon <span class="badge badge-secondary">dari Booking</span></h6>
                 <div class="form-group row">
-                    <label for="lama_bekerja" class="col-sm-3 col-form-label">Lama Bekerja (Tahun)</label>
-                    <div class="col-sm-8"><input type="number" min="0" max="60" name="lama_bekerja" id="lama_bekerja" class="form-control" value="{{ $spr?->lama_bekerja ?? '' }}"></div>
+                    <label class="col-sm-3 col-form-label">Lama Bekerja (Tahun)</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finTahun('lama_bekerja') }}</span></div>
                 </div>
                 <div class="form-group row">
-                    <label for="instansi" class="col-sm-3 col-form-label">Instansi / Perusahaan / Usaha</label>
-                    <div class="col-sm-8"><input type="text" name="instansi" id="instansi" class="form-control" value="{{ $spr?->instansi ?? '' }}"></div>
+                    <label class="col-sm-3 col-form-label">Instansi / Perusahaan / Usaha</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finText('instansi') }}</span></div>
                 </div>
                 <div class="form-group row">
-                    <label for="alamat_tempat_kerja" class="col-sm-3 col-form-label">Alamat Tempat Kerja</label>
-                    <div class="col-sm-8"><input type="text" name="alamat_tempat_kerja" id="alamat_tempat_kerja" class="form-control" value="{{ $spr?->alamat_tempat_kerja ?? '' }}"></div>
+                    <label class="col-sm-3 col-form-label">Alamat Tempat Kerja</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finText('alamat_tempat_kerja') }}</span></div>
                 </div>
                 @foreach (['penghasilan_pokok' => 'Penghasilan Pokok', 'penghasilan_lain' => 'Penghasilan Lain', 'cicilan_berjalan' => 'Cicilan Berjalan'] as $field => $label)
                     <div class="form-group row">
-                        <label for="{{ $field }}" class="col-sm-3 col-form-label">{{ $label }}</label>
-                        <div class="col-sm-8">
-                            <div class="input-group">
-                                <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
-                                <input type="text" inputmode="numeric" name="{{ $field }}" id="{{ $field }}" class="form-control rupiah" value="{{ isset($spr?->$field) && $spr?->$field !== null && $spr?->$field !== '' ? number_format((int) $spr->$field, 0, ',', '.') : '' }}">
-                            </div>
-                        </div>
+                        <label class="col-sm-3 col-form-label">{{ $label }}</label>
+                        <div class="col-sm-8"><span class="form-control-plaintext">{{ $finRupiah($field) }}</span></div>
                     </div>
                 @endforeach
                 <div class="form-group row">
-                    <label for="sisa_cicilan" class="col-sm-3 col-form-label">Sisa Cicilan (Bulan)</label>
-                    <div class="col-sm-8"><input type="number" min="0" max="600" name="sisa_cicilan" id="sisa_cicilan" class="form-control" value="{{ $spr?->sisa_cicilan ?? '' }}"></div>
+                    <label class="col-sm-3 col-form-label">Sisa Cicilan (Bulan)</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finBulan('sisa_cicilan') }}</span></div>
                 </div>
                 <div class="form-group row">
-                    <label for="riwayat_menunggak" class="col-sm-3 col-form-label">Riwayat Menunggak</label>
-                    <div class="col-sm-8">
-                        <select name="riwayat_menunggak" id="riwayat_menunggak" class="form-control">
-                            <option value=""></option>
-                            <option value="Tidak" {{ (($spr?->riwayat_menunggak ?? '') === 'Tidak') ? 'selected' : '' }}>Tidak</option>
-                            <option value="Ya" {{ (($spr?->riwayat_menunggak ?? '') === 'Ya') ? 'selected' : '' }}>Ya</option>
-                        </select>
-                    </div>
+                    <label class="col-sm-3 col-form-label">Riwayat Menunggak</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finText('riwayat_menunggak') }}</span></div>
                 </div>
                 <hr>
-                <h6 class="font-weight-bold mb-3">Rincian Pekerjaan &amp; Penghasilan Pasangan</h6>
+                <h6 class="font-weight-bold mb-3">Rincian Pekerjaan &amp; Penghasilan Pasangan <span class="badge badge-secondary">dari Booking</span></h6>
                 <div class="form-group row">
-                    <label for="lama_bekerja_pasangan" class="col-sm-3 col-form-label">Lama Bekerja (Tahun)</label>
-                    <div class="col-sm-8"><input type="number" min="0" max="60" name="lama_bekerja_pasangan" id="lama_bekerja_pasangan" class="form-control" value="{{ $spr?->lama_bekerja_pasangan ?? '' }}"></div>
+                    <label class="col-sm-3 col-form-label">Lama Bekerja (Tahun)</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finTahun('lama_bekerja_pasangan') }}</span></div>
                 </div>
                 <div class="form-group row">
-                    <label for="instansi_pasangan" class="col-sm-3 col-form-label">Instansi / Perusahaan / Usaha</label>
-                    <div class="col-sm-8"><input type="text" name="instansi_pasangan" id="instansi_pasangan" class="form-control" value="{{ $spr?->instansi_pasangan ?? '' }}"></div>
+                    <label class="col-sm-3 col-form-label">Instansi / Perusahaan / Usaha</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finText('instansi_pasangan') }}</span></div>
                 </div>
                 <div class="form-group row">
-                    <label for="alamat_tempat_kerja_pasangan" class="col-sm-3 col-form-label">Alamat Tempat Kerja</label>
-                    <div class="col-sm-8"><input type="text" name="alamat_tempat_kerja_pasangan" id="alamat_tempat_kerja_pasangan" class="form-control" value="{{ $spr?->alamat_tempat_kerja_pasangan ?? '' }}"></div>
+                    <label class="col-sm-3 col-form-label">Alamat Tempat Kerja</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finText('alamat_tempat_kerja_pasangan') }}</span></div>
                 </div>
                 @foreach (['penghasilan_pokok_pasangan' => 'Penghasilan Pokok Pasangan', 'penghasilan_lain_pasangan' => 'Penghasilan Lain Pasangan', 'cicilan_berjalan_pasangan' => 'Cicilan Berjalan Pasangan'] as $field => $label)
                     <div class="form-group row">
-                        <label for="{{ $field }}" class="col-sm-3 col-form-label">{{ $label }}</label>
-                        <div class="col-sm-8">
-                            <div class="input-group">
-                                <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
-                                <input type="text" inputmode="numeric" name="{{ $field }}" id="{{ $field }}" class="form-control rupiah" value="{{ isset($spr?->$field) && $spr?->$field !== null && $spr?->$field !== '' ? number_format((int) $spr->$field, 0, ',', '.') : '' }}">
-                            </div>
-                        </div>
+                        <label class="col-sm-3 col-form-label">{{ $label }}</label>
+                        <div class="col-sm-8"><span class="form-control-plaintext">{{ $finRupiah($field) }}</span></div>
                     </div>
                 @endforeach
                 <div class="form-group row">
-                    <label for="sisa_cicilan_pasangan" class="col-sm-3 col-form-label">Sisa Cicilan Pasangan (Bulan)</label>
-                    <div class="col-sm-8"><input type="number" min="0" max="600" name="sisa_cicilan_pasangan" id="sisa_cicilan_pasangan" class="form-control" value="{{ $spr?->sisa_cicilan_pasangan ?? '' }}"></div>
+                    <label class="col-sm-3 col-form-label">Sisa Cicilan Pasangan (Bulan)</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finBulan('sisa_cicilan_pasangan') }}</span></div>
                 </div>
                 <div class="form-group row">
-                    <label for="riwayat_menunggak_pasangan" class="col-sm-3 col-form-label">Riwayat Menunggak Pasangan</label>
-                    <div class="col-sm-8">
-                        <select name="riwayat_menunggak_pasangan" id="riwayat_menunggak_pasangan" class="form-control">
-                            <option value=""></option>
-                            <option value="Tidak" {{ (($spr?->riwayat_menunggak_pasangan ?? '') === 'Tidak') ? 'selected' : '' }}>Tidak</option>
-                            <option value="Ya" {{ (($spr?->riwayat_menunggak_pasangan ?? '') === 'Ya') ? 'selected' : '' }}>Ya</option>
-                        </select>
-                    </div>
+                    <label class="col-sm-3 col-form-label">Riwayat Menunggak Pasangan</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finText('riwayat_menunggak_pasangan') }}</span></div>
                 </div>
                 <div class="form-group row">
-                    <label for="sumber_info" class="col-sm-3 col-form-label">Mendapat Informasi Perumahan Dari</label>
-                    <div class="col-sm-8">
-                        <select name="sumber_info" id="sumber_info" class="form-control">
-                            <option value=""></option>
-                            @foreach (['Media Sosial', 'Teman / Keluarga', 'Brosur', 'Internet', 'Lainnya'] as $opt)
-                                <option value="{{ $opt }}" {{ (($spr?->sumber_info ?? '') === $opt) ? 'selected' : '' }}>{{ $opt }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                    <label class="col-sm-3 col-form-label">Mendapat Informasi Perumahan Dari</label>
+                    <div class="col-sm-8"><span class="form-control-plaintext">{{ $finText('sumber_info') }}</span></div>
                 </div>
                 <input type="hidden" name="nik" id="nik" value="{{ $spr?->nik ?? $bookingData['nik'] ?? '' }}">
                 <input type="hidden" name="luas_bangunan" id="luas_bangunan" value="{{ $spr?->luas_bangunan ?? $bookingData['luas_bangunan'] ?? 0 }}">

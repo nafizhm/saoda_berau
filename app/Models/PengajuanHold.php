@@ -28,6 +28,25 @@ class PengajuanHold extends Model
         'status_pernikahan',
         'nama_p',
         'nik_p',
+        'no_hp_p',
+        'pekerjaan_p',
+        'lama_bekerja',
+        'instansi',
+        'alamat_tempat_kerja',
+        'penghasilan_pokok',
+        'penghasilan_lain',
+        'cicilan_berjalan',
+        'sisa_cicilan',
+        'riwayat_menunggak',
+        'lama_bekerja_pasangan',
+        'instansi_pasangan',
+        'alamat_tempat_kerja_pasangan',
+        'penghasilan_pokok_pasangan',
+        'penghasilan_lain_pasangan',
+        'cicilan_berjalan_pasangan',
+        'sisa_cicilan_pasangan',
+        'riwayat_menunggak_pasangan',
+        'sumber_info',
         'no_bpjs_kes',
         'nama_saudara',
         'no_telp_saudara',
@@ -77,7 +96,19 @@ class PengajuanHold extends Model
         'stt_reg',
     ];
 
-    protected $casts = ['berkas_booking' => 'array'];
+    protected $casts = [
+        'berkas_booking' => 'array',
+        'lama_bekerja' => 'integer',
+        'penghasilan_pokok' => 'integer',
+        'penghasilan_lain' => 'integer',
+        'cicilan_berjalan' => 'integer',
+        'sisa_cicilan' => 'integer',
+        'lama_bekerja_pasangan' => 'integer',
+        'penghasilan_pokok_pasangan' => 'integer',
+        'penghasilan_lain_pasangan' => 'integer',
+        'cicilan_berjalan_pasangan' => 'integer',
+        'sisa_cicilan_pasangan' => 'integer',
+    ];
 
     public $timestamps = false;
 

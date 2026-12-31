@@ -131,7 +131,21 @@ class SPRController extends Controller
                 'alamat' => $booking->alamat_ktp ?: $booking->alamat_domisili,
                 'no_telp' => $booking->no_telp, 'pekerjaan' => $booking->pekerjaan,
                 'nama_pasangan' => $booking->nama_p ?? '', 'nik_pasangan' => $booking->nik_p ?? '',
-                'no_hp_pasangan' => '', 'pekerjaan_pasangan' => '',
+                'no_hp_pasangan' => $booking->no_hp_p ?? '', 'pekerjaan_pasangan' => $booking->pekerjaan_p ?? '',
+                'lama_bekerja' => $booking->lama_bekerja, 'instansi' => $booking->instansi ?? '',
+                'alamat_tempat_kerja' => $booking->alamat_tempat_kerja ?? '',
+                'penghasilan_pokok' => $booking->penghasilan_pokok, 'penghasilan_lain' => $booking->penghasilan_lain,
+                'cicilan_berjalan' => $booking->cicilan_berjalan, 'sisa_cicilan' => $booking->sisa_cicilan,
+                'riwayat_menunggak' => $booking->riwayat_menunggak ?? '',
+                'lama_bekerja_pasangan' => $booking->lama_bekerja_pasangan,
+                'instansi_pasangan' => $booking->instansi_pasangan ?? '',
+                'alamat_tempat_kerja_pasangan' => $booking->alamat_tempat_kerja_pasangan ?? '',
+                'penghasilan_pokok_pasangan' => $booking->penghasilan_pokok_pasangan,
+                'penghasilan_lain_pasangan' => $booking->penghasilan_lain_pasangan,
+                'cicilan_berjalan_pasangan' => $booking->cicilan_berjalan_pasangan,
+                'sisa_cicilan_pasangan' => $booking->sisa_cicilan_pasangan,
+                'riwayat_menunggak_pasangan' => $booking->riwayat_menunggak_pasangan ?? '',
+                'sumber_info' => $booking->sumber_info ?? '',
                 'id_marketing' => $booking->id_marketing,
                 'id_lokasi' => $booking->id_lokasi,
                 'type_luas_tanah' => ($booking->kavling->tipe_bangunan ?? $booking->kavling->luas_bangunan ?? '') . ' / ' . ($booking->kavling->luas_tanah ?? '') . ' M²',
@@ -313,9 +327,11 @@ class SPRController extends Controller
             'cicilan_per_bulan.required' => 'Cicilan per Bulan wajib diisi.',
         ]);
 
+        $financial = $this->financialFromRequest($request);
+
         $paymentComponents = $this->validatedPaymentComponents($request);
 
-        DB::transaction(function () use ($request, $paymentComponents) {
+        DB::transaction(function () use ($request, $financial, $paymentComponents) {
             $this->ensureSprAvailable($request->id_customer, $request->id_booking, lock: true);
             $total = $this->hitungTotal($request);
     
@@ -369,27 +385,27 @@ class SPRController extends Controller
                 'id_rumah' => $request->id_rumah,
                 'uang_muka_user' => $request->uang_muka_user,
                 'sb_um' => $request->sb_um,
-                'nama_pasangan' => $request->nama_pasangan,
-                'nik_pasangan' => $request->nik_pasangan,
-                'no_hp_pasangan' => $request->no_hp_pasangan,
-                'pekerjaan_pasangan' => $request->pekerjaan_pasangan,
-                'lama_bekerja' => $request->lama_bekerja,
-                'instansi' => $request->instansi,
-                'alamat_tempat_kerja' => $request->alamat_tempat_kerja,
-                'penghasilan_pokok' => $request->penghasilan_pokok,
-                'penghasilan_lain' => $request->penghasilan_lain,
-                'cicilan_berjalan' => $request->cicilan_berjalan,
-                'sisa_cicilan' => $request->sisa_cicilan,
-                'riwayat_menunggak' => $request->riwayat_menunggak,
-                'lama_bekerja_pasangan' => $request->lama_bekerja_pasangan,
-                'instansi_pasangan' => $request->instansi_pasangan,
-                'alamat_tempat_kerja_pasangan' => $request->alamat_tempat_kerja_pasangan,
-                'penghasilan_pokok_pasangan' => $request->penghasilan_pokok_pasangan,
-                'penghasilan_lain_pasangan' => $request->penghasilan_lain_pasangan,
-                'cicilan_berjalan_pasangan' => $request->cicilan_berjalan_pasangan,
-                'sisa_cicilan_pasangan' => $request->sisa_cicilan_pasangan,
-                'riwayat_menunggak_pasangan' => $request->riwayat_menunggak_pasangan,
-                'sumber_info' => $request->sumber_info,
+                'nama_pasangan' => $financial['nama_pasangan'],
+                'nik_pasangan' => $financial['nik_pasangan'],
+                'no_hp_pasangan' => $financial['no_hp_pasangan'],
+                'pekerjaan_pasangan' => $financial['pekerjaan_pasangan'],
+                'lama_bekerja' => $financial['lama_bekerja'],
+                'instansi' => $financial['instansi'],
+                'alamat_tempat_kerja' => $financial['alamat_tempat_kerja'],
+                'penghasilan_pokok' => $financial['penghasilan_pokok'],
+                'penghasilan_lain' => $financial['penghasilan_lain'],
+                'cicilan_berjalan' => $financial['cicilan_berjalan'],
+                'sisa_cicilan' => $financial['sisa_cicilan'],
+                'riwayat_menunggak' => $financial['riwayat_menunggak'],
+                'lama_bekerja_pasangan' => $financial['lama_bekerja_pasangan'],
+                'instansi_pasangan' => $financial['instansi_pasangan'],
+                'alamat_tempat_kerja_pasangan' => $financial['alamat_tempat_kerja_pasangan'],
+                'penghasilan_pokok_pasangan' => $financial['penghasilan_pokok_pasangan'],
+                'penghasilan_lain_pasangan' => $financial['penghasilan_lain_pasangan'],
+                'cicilan_berjalan_pasangan' => $financial['cicilan_berjalan_pasangan'],
+                'sisa_cicilan_pasangan' => $financial['sisa_cicilan_pasangan'],
+                'riwayat_menunggak_pasangan' => $financial['riwayat_menunggak_pasangan'],
+                'sumber_info' => $financial['sumber_info'],
             ]);
     
             $this->logCreate('SPR', $spr->id);
@@ -483,9 +499,11 @@ class SPRController extends Controller
             'sumber_info' => 'nullable|in:Media Sosial,Teman / Keluarga,Brosur,Internet,Lainnya',
         ]);
 
+        $financial = $this->financialFromRequest($request, $spr);
+
         $paymentComponents = $this->validatedPaymentComponents($request);
 
-        DB::transaction(function () use ($request, $spr, $paymentComponents) {
+        DB::transaction(function () use ($request, $spr, $financial, $paymentComponents) {
             $this->ensureSprAvailable($request->id_customer, $spr->id_booking, $spr->id, lock: true);
             $total = $this->hitungTotal($request);
     
@@ -538,33 +556,105 @@ class SPRController extends Controller
                 'id_rumah' => $request->id_rumah,
                 'uang_muka_user' => $request->uang_muka_user,
                 'sb_um' => $request->sb_um,
-                'nama_pasangan' => $request->nama_pasangan,
-                'nik_pasangan' => $request->nik_pasangan,
-                'no_hp_pasangan' => $request->no_hp_pasangan,
-                'pekerjaan_pasangan' => $request->pekerjaan_pasangan,
-                'lama_bekerja' => $request->lama_bekerja,
-                'instansi' => $request->instansi,
-                'alamat_tempat_kerja' => $request->alamat_tempat_kerja,
-                'penghasilan_pokok' => $request->penghasilan_pokok,
-                'penghasilan_lain' => $request->penghasilan_lain,
-                'cicilan_berjalan' => $request->cicilan_berjalan,
-                'sisa_cicilan' => $request->sisa_cicilan,
-                'riwayat_menunggak' => $request->riwayat_menunggak,
-                'lama_bekerja_pasangan' => $request->lama_bekerja_pasangan,
-                'instansi_pasangan' => $request->instansi_pasangan,
-                'alamat_tempat_kerja_pasangan' => $request->alamat_tempat_kerja_pasangan,
-                'penghasilan_pokok_pasangan' => $request->penghasilan_pokok_pasangan,
-                'penghasilan_lain_pasangan' => $request->penghasilan_lain_pasangan,
-                'cicilan_berjalan_pasangan' => $request->cicilan_berjalan_pasangan,
-                'sisa_cicilan_pasangan' => $request->sisa_cicilan_pasangan,
-                'riwayat_menunggak_pasangan' => $request->riwayat_menunggak_pasangan,
-                'sumber_info' => $request->sumber_info,
+                'nama_pasangan' => $financial['nama_pasangan'],
+                'nik_pasangan' => $financial['nik_pasangan'],
+                'no_hp_pasangan' => $financial['no_hp_pasangan'],
+                'pekerjaan_pasangan' => $financial['pekerjaan_pasangan'],
+                'lama_bekerja' => $financial['lama_bekerja'],
+                'instansi' => $financial['instansi'],
+                'alamat_tempat_kerja' => $financial['alamat_tempat_kerja'],
+                'penghasilan_pokok' => $financial['penghasilan_pokok'],
+                'penghasilan_lain' => $financial['penghasilan_lain'],
+                'cicilan_berjalan' => $financial['cicilan_berjalan'],
+                'sisa_cicilan' => $financial['sisa_cicilan'],
+                'riwayat_menunggak' => $financial['riwayat_menunggak'],
+                'lama_bekerja_pasangan' => $financial['lama_bekerja_pasangan'],
+                'instansi_pasangan' => $financial['instansi_pasangan'],
+                'alamat_tempat_kerja_pasangan' => $financial['alamat_tempat_kerja_pasangan'],
+                'penghasilan_pokok_pasangan' => $financial['penghasilan_pokok_pasangan'],
+                'penghasilan_lain_pasangan' => $financial['penghasilan_lain_pasangan'],
+                'cicilan_berjalan_pasangan' => $financial['cicilan_berjalan_pasangan'],
+                'sisa_cicilan_pasangan' => $financial['sisa_cicilan_pasangan'],
+                'riwayat_menunggak_pasangan' => $financial['riwayat_menunggak_pasangan'],
+                'sumber_info' => $financial['sumber_info'],
             ]);
     
             $this->logEdit('SPR', $spr->id);
         });
 
         return response()->json(['status' => 'success']);
+    }
+
+
+    /**
+     * Nilai finansial SPR diambil dari Booking (pengajuan_hold) bila SPR
+     * dibuat dari booking — bukan lagi dari isian halaman SPR (pengisian
+     * dipindah ke form Booking frontend). SPR manual (tanpa booking)
+     * mengambil pasangan dari Customer dan finansial dibiarkan dari request
+     * lama bila ada, supaya data lama tetap bisa disimpan.
+     * Urutan: booking > customer (pasangan saja) > nilai tersimpan (update).
+     */
+    private function financialFromRequest(Request $request, ?SPR $spr = null): array
+    {
+        $empty = [
+            'nama_pasangan' => null, 'nik_pasangan' => null, 'no_hp_pasangan' => null,
+            'pekerjaan_pasangan' => null, 'lama_bekerja' => null, 'instansi' => null,
+            'alamat_tempat_kerja' => null, 'penghasilan_pokok' => null, 'penghasilan_lain' => null,
+            'cicilan_berjalan' => null, 'sisa_cicilan' => null, 'riwayat_menunggak' => null,
+            'lama_bekerja_pasangan' => null, 'instansi_pasangan' => null,
+            'alamat_tempat_kerja_pasangan' => null, 'penghasilan_pokok_pasangan' => null,
+            'penghasilan_lain_pasangan' => null, 'cicilan_berjalan_pasangan' => null,
+            'sisa_cicilan_pasangan' => null, 'riwayat_menunggak_pasangan' => null,
+            'sumber_info' => null,
+        ];
+
+        $bookingId = $request->input('id_booking') ?: $spr?->id_booking;
+        if ($bookingId) {
+            $booking = \App\Models\PengajuanHold::find($bookingId);
+            if ($booking) {
+                return [
+                    'nama_pasangan' => $booking->nama_p ?: null,
+                    'nik_pasangan' => $booking->nik_p ?: null,
+                    'no_hp_pasangan' => $booking->no_hp_p ?: null,
+                    'pekerjaan_pasangan' => $booking->pekerjaan_p ?: null,
+                    'lama_bekerja' => $booking->lama_bekerja,
+                    'instansi' => $booking->instansi ?: null,
+                    'alamat_tempat_kerja' => $booking->alamat_tempat_kerja ?: null,
+                    'penghasilan_pokok' => $booking->penghasilan_pokok,
+                    'penghasilan_lain' => $booking->penghasilan_lain,
+                    'cicilan_berjalan' => $booking->cicilan_berjalan,
+                    'sisa_cicilan' => $booking->sisa_cicilan,
+                    'riwayat_menunggak' => $booking->riwayat_menunggak ?: null,
+                    'lama_bekerja_pasangan' => $booking->lama_bekerja_pasangan,
+                    'instansi_pasangan' => $booking->instansi_pasangan ?: null,
+                    'alamat_tempat_kerja_pasangan' => $booking->alamat_tempat_kerja_pasangan ?: null,
+                    'penghasilan_pokok_pasangan' => $booking->penghasilan_pokok_pasangan,
+                    'penghasilan_lain_pasangan' => $booking->penghasilan_lain_pasangan,
+                    'cicilan_berjalan_pasangan' => $booking->cicilan_berjalan_pasangan,
+                    'sisa_cicilan_pasangan' => $booking->sisa_cicilan_pasangan,
+                    'riwayat_menunggak_pasangan' => $booking->riwayat_menunggak_pasangan ?: null,
+                    'sumber_info' => $booking->sumber_info ?: null,
+                ];
+            }
+        }
+
+        if ($spr) {
+            // Edit SPR lama tanpa booking: pertahankan nilai tersimpan,
+            // jangan sampai terhapus oleh form read-only.
+            return array_merge($empty, $spr->only(array_keys($empty)));
+        }
+
+        // SPR manual dari Customer: pasangan dari customer, finansial kosong
+        // (diisi dari Booking, bukan dari halaman SPR).
+        $values = $empty;
+        if ($request->input('id_customer')) {
+            $customer = Customer::find($request->input('id_customer'));
+            if ($customer) {
+                $values['nama_pasangan'] = $customer->nama_p ?: null;
+                $values['nik_pasangan'] = $customer->nik_p ?: null;
+            }
+        }
+        return $values;
     }
 
     public function destroy($id)

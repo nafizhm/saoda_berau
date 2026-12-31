@@ -629,9 +629,124 @@
                             </div>
                             <hr>
 
-                             <div class="stage-section">
+                            {{-- Rincian Pekerjaan & Penghasilan: diisi pemohon
+                                 saat booking, lalu ditampilkan read-only (dan
+                                 disalin) di halaman SPR. Semua opsional. --}}
+                            <div class="stage-section">
                                 <div class="stage-header">
                                     <div class="stage-number">3</div>
+                                    <h5 class="stage-title">Rincian Pekerjaan &amp; Penghasilan</h5>
+                                </div>
+
+                                <h6 class="font-weight-bold mb-3">Pemohon</h6>
+                                @foreach (['lama_bekerja' => 'Lama Bekerja (Tahun)', 'instansi' => 'Instansi / Perusahaan / Usaha', 'alamat_tempat_kerja' => 'Alamat Tempat Kerja'] as $field => $label)
+                                    <div class="form-group row mb-3">
+                                        <label for="{{ $field }}" class="control-label col-sm-3">{{ $label }}</label>
+                                        <div class="col-sm-9">
+                                            @if ($field === 'lama_bekerja')
+                                                <input type="number" min="0" max="60" name="{{ $field }}" id="{{ $field }}" class="form-control" placeholder="Contoh: 5">
+                                            @else
+                                                <input type="text" name="{{ $field }}" id="{{ $field }}" class="form-control" placeholder="Masukkan {{ strtolower($label) }}">
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endforeach
+                                @foreach (['penghasilan_pokok' => 'Penghasilan Pokok', 'penghasilan_lain' => 'Penghasilan Lain', 'cicilan_berjalan' => 'Cicilan Berjalan'] as $field => $label)
+                                    <div class="form-group row mb-3">
+                                        <label for="{{ $field }}" class="control-label col-sm-3">{{ $label }}</label>
+                                        <div class="col-sm-4">
+                                            <div class="input-group">
+                                                <div class="input-group-prepend"><span class="input-group-text">Rp.</span></div>
+                                                <input type="text" inputmode="numeric" name="{{ $field }}" id="{{ $field }}" class="form-control format-number" placeholder="0">
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                                <div class="form-group row mb-3">
+                                    <label for="sisa_cicilan" class="control-label col-sm-3">Sisa Cicilan (Bulan)</label>
+                                    <div class="col-sm-4">
+                                        <input type="number" min="0" max="600" name="sisa_cicilan" id="sisa_cicilan" class="form-control" placeholder="Contoh: 12">
+                                    </div>
+                                </div>
+                                <div class="form-group row mb-3">
+                                    <label for="riwayat_menunggak" class="control-label col-sm-3">Riwayat Menunggak</label>
+                                    <div class="col-sm-4">
+                                        <select name="riwayat_menunggak" id="riwayat_menunggak" class="form-control">
+                                            <option value=""></option>
+                                            <option value="Tidak">Tidak</option>
+                                            <option value="Ya">Ya</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <h6 class="font-weight-bold mt-4 mb-3">Pasangan</h6>
+                                <div class="form-group row mb-3">
+                                    <label for="no_hp_p" class="control-label col-sm-3">No. HP Pasangan</label>
+                                    <div class="col-sm-4">
+                                        <input type="text" name="no_hp_p" id="no_hp_p" class="form-control" placeholder="Contoh: 08123*****">
+                                    </div>
+                                    <label for="pekerjaan_p" class="control-label col-sm-2">Pekerjaan Pasangan</label>
+                                    <div class="col-sm-3">
+                                        <input type="text" name="pekerjaan_p" id="pekerjaan_p" class="form-control" placeholder="Masukkan pekerjaan pasangan">
+                                    </div>
+                                </div>
+                                @foreach (['lama_bekerja_pasangan' => 'Lama Bekerja (Tahun)', 'instansi_pasangan' => 'Instansi / Perusahaan / Usaha', 'alamat_tempat_kerja_pasangan' => 'Alamat Tempat Kerja'] as $field => $label)
+                                    <div class="form-group row mb-3">
+                                        <label for="{{ $field }}" class="control-label col-sm-3">{{ $label }}</label>
+                                        <div class="col-sm-9">
+                                            @if ($field === 'lama_bekerja_pasangan')
+                                                <input type="number" min="0" max="60" name="{{ $field }}" id="{{ $field }}" class="form-control" placeholder="Contoh: 3">
+                                            @else
+                                                <input type="text" name="{{ $field }}" id="{{ $field }}" class="form-control" placeholder="Masukkan {{ strtolower($label) }}">
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endforeach
+                                @foreach (['penghasilan_pokok_pasangan' => 'Penghasilan Pokok Pasangan', 'penghasilan_lain_pasangan' => 'Penghasilan Lain Pasangan', 'cicilan_berjalan_pasangan' => 'Cicilan Berjalan Pasangan'] as $field => $label)
+                                    <div class="form-group row mb-3">
+                                        <label for="{{ $field }}" class="control-label col-sm-3">{{ $label }}</label>
+                                        <div class="col-sm-4">
+                                            <div class="input-group">
+                                                <div class="input-group-prepend"><span class="input-group-text">Rp.</span></div>
+                                                <input type="text" inputmode="numeric" name="{{ $field }}" id="{{ $field }}" class="form-control format-number" placeholder="0">
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                                <div class="form-group row mb-3">
+                                    <label for="sisa_cicilan_pasangan" class="control-label col-sm-3">Sisa Cicilan Pasangan (Bulan)</label>
+                                    <div class="col-sm-4">
+                                        <input type="number" min="0" max="600" name="sisa_cicilan_pasangan" id="sisa_cicilan_pasangan" class="form-control" placeholder="Contoh: 0">
+                                    </div>
+                                </div>
+                                <div class="form-group row mb-3">
+                                    <label for="riwayat_menunggak_pasangan" class="control-label col-sm-3">Riwayat Menunggak Pasangan</label>
+                                    <div class="col-sm-4">
+                                        <select name="riwayat_menunggak_pasangan" id="riwayat_menunggak_pasangan" class="form-control">
+                                            <option value=""></option>
+                                            <option value="Tidak">Tidak</option>
+                                            <option value="Ya">Ya</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="form-group row mb-3">
+                                    <label for="sumber_info" class="control-label col-sm-3">Mendapat Informasi Perumahan Dari</label>
+                                    <div class="col-sm-4">
+                                        <select name="sumber_info" id="sumber_info" class="form-control">
+                                            <option value=""></option>
+                                            @foreach (['Media Sosial', 'Teman / Keluarga', 'Brosur', 'Internet', 'Lainnya'] as $opt)
+                                                <option value="{{ $opt }}">{{ $opt }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <hr>
+
+                             <div class="stage-section">
+                                <div class="stage-header">
+                                    <div class="stage-number">4</div>
                                     <h5 class="stage-title">Data Pembelian</h5>
                                 </div>
                                 <div class="form-group row">
@@ -718,7 +833,7 @@
 
                              <div class="stage-section">
                                 <div class="stage-header">
-                                    <div class="stage-number">4</div>
+                                    <div class="stage-number">5</div>
                                     <h5 class="stage-title">File Upload</h5>
                                 </div>
                                 @include('shared.booking-upload-frontend')
